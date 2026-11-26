@@ -75,7 +75,7 @@ The installed original binary revealed that white used PWM compare values 0–10
 
 ## Build and test
 
-From this repository's root on this Mac:
+From this repository's root, using this Mac's PlatformIO installation (use `pio` instead of the full path if it is already on your PATH):
 
 ```sh
 ~/.platformio/penv/bin/pio run -e uno -e uno_serial
@@ -97,8 +97,10 @@ build/docs-venv/bin/python tools/build_user_docs.py
 
 This compiles `tools/manual_screens.cpp` against the real controller, exercises the documented examples using an in-memory EEPROM, and renders vector PDFs with ReportLab. LCD text is also recorded in `docs/print/lcd-screens.json`. A C++ compiler is required; the generated PDFs are included for users who only need to read or print them.
 
-## When the device arrives
+## Uploading and bench checks
 
 Follow the [bench bring-up instructions](docs/bench.md): identify the actual Uno, preserve the original firmware or use a spare, verify the wiring assumptions, then upload to an explicitly specified port. The physical right encoder uses D0/D1, so the normal build disables serial. **The serial build requires disconnecting that encoder's D0/D1 connections.** A serial console cannot diagnose the full original two-knob interface simultaneously on that wiring.
 
-The original Uno application has a verified binary backup. Its bootloader returns flash data for EEPROM reads, so the EEPROM readback is explicitly marked invalid. The flash upload did not write EEPROM. The unrelated ESP32 seen during initial development was not opened or changed.
+The original Uno application has a verified binary backup. Its bootloader returns flash data for EEPROM reads, so the EEPROM readback is explicitly marked invalid. The flash upload did not write EEPROM.
+
+Build output, local firmware backups, virtual environments under `build/`, and preview images stay outside version control. The printable PDFs are included intentionally so users can read and print them without installing build tools.

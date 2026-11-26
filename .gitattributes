@@ -1,2 +1,5 @@
 # preserve the handoff bytes, including the original sketch's crlf line endings
 uno-light-controller/** -text
+
+# keep printable pdfs binary so git does not diff or normalize their contents
+docs/print/*.pdf binary
