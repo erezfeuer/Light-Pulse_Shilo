@@ -1,0 +1,2 @@
+# preserve the handoff bytes, including the original sketch's crlf line endings
+uno-light-controller/** -text
