@@ -1,0 +1,299 @@
+#include <Controller.h>
+#include <Input.h>
+#include <array>
+#include <cstring>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+using namespace lightpulse;
+#define CHECK(condition) do { if (!(condition)) throw std::runtime_error(std::string(__func__) + ":" + std::to_string(__LINE__) + " " #condition); } while (0)
+
+struct PowerLoss {};
+struct Memory : ByteStore {
+    std::array<uint8_t, 1024> data;
+    int allowed = -1;
+    int writes = 0;
+    Memory() { data.fill(0xFF); }
+    uint8_t read(uint16_t at) const override { return data.at(at); }
+    void update(uint16_t at, uint8_t value) override {
+        if (allowed == 0) throw PowerLoss{};
+        if (allowed > 0) --allowed;
+        ++writes;
+        data.at(at) = value;
+    }
+};
+Levels levels(uint8_t red, uint8_t white) { Levels l; l.red = red; l.white = white; return l; }
+Program example() {
+    Program p = defaultProgram();
+    p.background = levels(5, 30);
+    p.blocks[0].pulse = levels(60, 30);
+    p.blocks[0].onMs = 100;
+    p.blocks[0].gapMs = 200;
+    p.blocks[0].cycles = 3;
+    return p;
+}
+bool same(const Program& a, const Program& b) {
+    if (a.background != b.background || a.blockCount != b.blockCount || a.endBackground != b.endBackground) return false;
+    for (uint8_t i = 0; i < kMaxBlocks; ++i) {
+        const Block& x = a.blocks[i]; const Block& y = b.blocks[i];
+        if (x.pulse != y.pulse || x.onMs != y.onMs || x.gapMs != y.gapMs || x.cycles != y.cycles) return false;
+    }
+    return true;
+}
+std::string row(const Controller& c, int index, uint32_t now = 0) {
+    char a[17], b[17]; c.render(a, b, now);
+    CHECK(strlen(a) == 16 && strlen(b) == 16);
+    return index == 0 ? a : b;
+}
+
+void pulse_background_and_final_state() {
+    Runner r; Program p = example();
+    CHECK(r.output() == levels(0, 0));
+    CHECK(r.start(p, 1000));
+    CHECK(r.output() == levels(60, 30));
+    r.tick(100999); CHECK(r.phase() == Phase::Pulse);
+    r.tick(101000); CHECK(r.phase() == Phase::Gap); CHECK(r.output() == levels(5, 30));
+    r.tick(301000); CHECK(r.phase() == Phase::Pulse); CHECK(r.pulseIndex() == 2);
+    r.tick(401000); r.tick(601000); r.tick(701000);
+    CHECK(r.phase() == Phase::Finished); CHECK(r.output() == p.background);
+    CHECK(r.transitionCount() == 6); CHECK(totalDurationMs(p) == 700);
+    r.stop(); CHECK(r.output() == levels(0, 0));
+    p.endBackground = false; p.blocks[0].cycles = 1;
+    CHECK(r.start(p, 0)); r.tick(100000);
+    CHECK(r.phase() == Phase::Finished); CHECK(r.output() == levels(0, 0));
+    CHECK(totalDurationMs(p) == 100);
+}
+
+void blocks_use_outgoing_gap() {
+    Runner r; Program p = example();
+    p.blockCount = 2; p.blocks[0].cycles = 1;
+    p.blocks[1].pulse = levels(10, 80); p.blocks[1].cycles = 2;
+    p.blocks[1].onMs = 500; p.blocks[1].gapMs = 1000;
+    CHECK(r.start(p, 0)); r.tick(100000);
+    CHECK(r.phase() == Phase::Gap && r.blockIndex() == 0);
+    r.tick(300000); CHECK(r.blockIndex() == 1 && r.pulseIndex() == 1);
+    CHECK(r.output() == levels(10, 80));
+    r.tick(800000); r.tick(1800000); r.tick(2300000);
+    CHECK(r.phase() == Phase::Finished);
+    CHECK(totalDurationMs(p) == 2300 && totalCycles(p) == 3);
+}
+
+void zero_gap_and_snapshot() {
+    Runner r; Program p = example(); p.blocks[0].gapMs = 0;
+    CHECK(r.start(p, 0)); p.blocks[0].pulse.red = 99;
+    CHECK(!r.start(p, 1)); CHECK(r.output().red == 60);
+    r.tick(100000); CHECK(r.pulseIndex() == 2 && r.phase() == Phase::Pulse);
+    r.tick(200000); CHECK(r.pulseIndex() == 3);
+    r.tick(300000); CHECK(r.phase() == Phase::Finished);
+    CHECK(totalDurationMs(p) == 300);
+}
+
+void timing_wrap_lateness_and_long_phases() {
+    Runner r; Program p = example();
+    uint32_t origin = 0xFFFFF000UL;
+    CHECK(r.start(p, origin)); r.tick(origin + 99999);
+    CHECK(r.phase() == Phase::Pulse && r.remainingMs(origin + 99000) == 1);
+    r.tick(origin + 100000); CHECK(r.phase() == Phase::Gap);
+    r.tick(origin + 300900); CHECK(r.phase() == Phase::Pulse && r.maxLatenessUs() == 900);
+    CHECK(r.phaseStartedUs() == uint32_t(origin + 300000));
+    r.tick(origin + 406000); CHECK(r.phase() == Phase::TimingFault && r.output() == levels(0, 0));
+    p.blocks[0].onMs = kMaxTimeMs; p.blocks[0].gapMs = kMaxTimeMs; p.blocks[0].cycles = 2;
+    CHECK(r.start(p, origin)); r.tick(origin + 3600000000UL);
+    CHECK(r.phase() == Phase::Gap);
+    origin += 3600000000UL; r.tick(origin + 3600000000UL);
+    CHECK(r.phase() == Phase::Pulse && r.pulseIndex() == 2);
+    origin += 3600000000UL; r.tick(origin + 3600000000UL);
+    CHECK(r.phase() == Phase::Finished);
+}
+
+void maximum_program_and_no_count_overflow() {
+    Program p = example(); p.blockCount = 4;
+    for (auto& b : p.blocks) { b.cycles = 9999; b.onMs = 3600000; b.gapMs = 3600000; }
+    CHECK(totalCycles(p) == 39996); CHECK(totalDurationMs(p) == 287967600000ULL);
+    Runner r; CHECK(r.start(p, 0));
+    uint32_t now = 0, pulses = 1;
+    while (r.active()) {
+        now += 3600000000UL; r.tick(now);
+        if (r.phase() == Phase::Pulse) ++pulses;
+    }
+    CHECK(r.phase() == Phase::Finished && pulses == 39996);
+    CHECK(r.maxLatenessUs() == 0);
+}
+
+void minimum_pulses_and_stops() {
+    for (bool gap : {false, true}) {
+        Program p = example(); p.blocks[0].onMs = 10; p.blocks[0].gapMs = 10;
+        Runner r; CHECK(r.start(p, 0)); if (gap) r.tick(10000);
+        r.stop(); CHECK(!r.active() && r.output() == levels(0, 0));
+        r.tick(30000); CHECK(r.phase() == Phase::Stopped);
+    }
+    Program p = example(); p.blocks[0].onMs = 10; p.blocks[0].cycles = 1;
+    Runner r; CHECK(r.start(p, 0)); r.tick(10000); CHECK(r.phase() == Phase::Finished);
+}
+
+void invalid_parameters_rejected() {
+    const Program good = example(); Runner r;
+    for (int invalid = 0; invalid < 9; ++invalid) {
+        Program p = good;
+        switch (invalid) {
+            case 0: p.blockCount = 0; break;
+            case 1: p.blockCount = 5; break;
+            case 2: p.background.red = 101; break;
+            case 3: p.blocks[0].pulse.white = 101; break;
+            case 4: p.blocks[0].onMs = 9; break;
+            case 5: p.blocks[0].onMs = 3600001; break;
+            case 6: p.blocks[0].gapMs = 9; break;
+            case 7: p.blocks[0].cycles = 0; break;
+            case 8: p.blocks[3].cycles = 10000; break;
+        }
+        CHECK(!validProgram(p)); CHECK(!r.start(p, 0)); CHECK(r.output() == levels(0, 0));
+    }
+}
+
+void storage_round_trip_and_isolation() {
+    Memory memory; ProgramStore store(memory); Program p = example(), loaded;
+    CHECK(!store.load(0, loaded));
+    for (uint8_t slot = 0; slot < kSlots; ++slot) {
+        p.background.red = slot; p.blockCount = slot + 1;
+        p.blocks[3].onMs = 3600000; p.blocks[3].cycles = 9999;
+        CHECK(store.save(slot, p)); CHECK(store.load(slot, loaded)); CHECK(same(p, loaded));
+    }
+    for (uint8_t slot = 0; slot < kSlots; ++slot) {
+        CHECK(store.load(slot, loaded)); CHECK(loaded.background.red == slot && loaded.blockCount == slot + 1);
+    }
+    CHECK(!store.save(4, p) && !store.load(4, loaded));
+    p.background.red = 101; CHECK(!store.save(0, p));
+    for (size_t i = ProgramStore::kBytesUsed; i < memory.data.size(); ++i) CHECK(memory.data[i] == 0xFF);
+}
+
+void storage_corruption_falls_back() {
+    Memory memory; ProgramStore store(memory); Program old = example(), next = old, loaded;
+    next.background.red = 40;
+    CHECK(store.save(0, old)); CHECK(store.save(0, next));
+    CHECK(store.load(0, loaded) && same(loaded, next));
+    memory.data[64 + 20] ^= 1;
+    CHECK(store.load(0, loaded) && same(loaded, old));
+    memory.data[2] = 2;
+    CHECK(!store.load(0, loaded));
+}
+
+void storage_power_loss_every_byte() {
+    Program old = example(), next = old, loaded; next.blocks[0].cycles = 50;
+    Memory baseline; ProgramStore first(baseline);
+    CHECK(first.save(0, old)); CHECK(first.save(0, old));
+    for (int writes = 0; writes <= 64; ++writes) {
+        Memory interrupted = baseline; interrupted.allowed = writes;
+        ProgramStore store(interrupted);
+        try { store.save(0, next); } catch (PowerLoss&) {}
+        CHECK(store.load(0, loaded));
+        CHECK(same(loaded, writes < 64 ? old : next));
+    }
+    for (int writes = 0; writes < 64; ++writes) {
+        Memory blank; blank.allowed = writes; ProgramStore store(blank);
+        try { store.save(0, next); } catch (PowerLoss&) {}
+        CHECK(!store.load(0, loaded));
+    }
+}
+
+void menu_steady_and_hints() {
+    Memory memory; ProgramStore store(memory); Controller c(store);
+    CHECK(c.output() == levels(0, 0)); CHECK(row(c, 1).find("Steady") != std::string::npos);
+    c.enter(0); c.right(10); CHECK(c.output() == levels(0, 0));
+    c.enter(0); c.right(2); c.left(1); c.right(5);
+    c.left(1); c.enter(0); CHECK(c.output() == levels(30, 5));
+    c.left(-2); c.right(1); CHECK(c.output() == levels(31, 5));
+    c.back(); CHECK(c.output() == levels(0, 0));
+    c.left(5); c.enter(0); CHECK(c.screen() == Screen::Help);
+    for (int i = 0; i < 4; ++i) { CHECK(row(c, 0).size() == 16); c.left(1); }
+}
+
+void menu_edit_review_run_and_lock() {
+    Memory memory; ProgramStore store(memory); Controller c(store);
+    c.left(1); c.enter(0); CHECK(c.screen() == Screen::Program);
+    c.left(1); c.right(5); c.left(1); c.right(10);
+    c.left(1); c.right(1); CHECK(c.program().blockCount == 2);
+    c.left(2); c.enter(0); CHECK(c.screen() == Screen::Block);
+    c.right(10); c.left(2); c.right(5); CHECK(c.program().blocks[0].onMs == 150);
+    c.enter(0); c.right(1); CHECK(c.program().blocks[0].onMs == 250);
+    c.back(); c.enter(0); CHECK(c.screen() == Screen::Review);
+    c.left(1); CHECK(row(c, 0).find("s") != std::string::npos);
+    c.enter(0); CHECK(c.runner().active()); CHECK(c.output() == levels(30, 0));
+    const Program snapshot = c.program(); c.left(5); c.right(10);
+    CHECK(same(c.program(), snapshot)); CHECK(!c.setProgram(example())); CHECK(!c.setSteady(levels(5, 5)));
+    CHECK(!c.save(0) && !c.load(0));
+    c.tick(250000); CHECK(c.output() == levels(5, 10));
+    c.enter(250010); CHECK(c.output() == levels(0, 0) && c.screen() == Screen::Home);
+}
+
+void menu_save_load_confirmations() {
+    Memory memory; ProgramStore store(memory); Controller c(store);
+    c.left(3); c.enter(0); c.enter(0); CHECK(c.screen() == Screen::ConfirmSave);
+    CHECK(memory.writes == 0); c.back(); CHECK(memory.writes == 0);
+    c.enter(0); c.enter(0); CHECK(memory.writes == 64 && !c.dirty());
+    CHECK(row(c, 0).find("saved") != std::string::npos);
+    c.enter(0); Program other = example(); CHECK(c.setProgram(other)); CHECK(c.dirty());
+    c.back(); c.left(2); c.enter(0); c.enter(0); c.back(); CHECK(same(c.program(), other));
+    c.enter(0); c.enter(0); CHECK(same(c.program(), defaultProgram()) && !c.dirty());
+    c.enter(0); c.left(2); c.enter(0); c.left(1); c.enter(0); c.enter(0);
+    CHECK(row(c, 0).find("Empty") != std::string::npos);
+}
+
+void menu_completion_and_maximum_rendering() {
+    Memory memory; ProgramStore store(memory); Controller c(store); Program p = example();
+    p.blocks[0].cycles = 1; CHECK(c.setProgram(p)); CHECK(c.start(0)); c.tick(100000);
+    CHECK(c.output() == p.background && c.locked()); CHECK(row(c, 0).find("background") != std::string::npos);
+    c.back(); CHECK(c.output() == levels(0, 0));
+    p.blockCount = 4;
+    for (auto& b : p.blocks) { b.pulse = levels(100, 100); b.onMs = 3600000; b.gapMs = 3600000; b.cycles = 9999; }
+    CHECK(c.setProgram(p)); c.enter(0); row(c, 0); c.left(1); row(c, 0); c.back();
+    for (int block = 0; block < 4; ++block) {
+        c.left(5 + block); c.enter(0);
+        for (int field = 0; field < 6; ++field) {
+            row(c, 0); row(c, 1); c.enter(0);
+            if (field != 5) c.left(1);
+        }
+        CHECK(c.screen() == Screen::Program);
+    }
+    CHECK(c.start(0)); row(c, 0); c.tick(3600005001UL);
+    CHECK(row(c, 0).find("Timing fault") != std::string::npos && c.output() == levels(0, 0));
+}
+
+void encoder_bounce_reversal_and_invalid_transitions() {
+    Encoder e; e.begin(0); int count = 0;
+    for (uint8_t s : {1, 0, 1, 3, 2, 0}) count += e.sample(s);
+    CHECK(count == 1);
+    for (uint8_t s : {2, 3, 1, 0}) count += e.sample(s);
+    CHECK(count == 0);
+    e.begin(0); CHECK(e.sample(1) == 0); CHECK(e.sample(2) == 0);
+    CHECK(e.sample(0) == 0);
+    e.begin(3); count = 0;
+    for (uint8_t s : {2, 0, 1, 3}) count += e.sample(s);
+    CHECK(count == 1);
+}
+
+void button_debounce_hold_and_wrap() {
+    Button b; b.begin(false, 0);
+    CHECK(!b.sample(true, 10)); CHECK(!b.sample(false, 15)); CHECK(!b.sample(true, 19));
+    CHECK(!b.sample(true, 38)); CHECK(b.sample(true, 39)); CHECK(!b.sample(true, 1000));
+    CHECK(!b.sample(false, 1001)); CHECK(!b.sample(false, 1021));
+    b.begin(true, 0); CHECK(!b.sample(true, 1000));
+    b.begin(false, 0xFFFFFFF0UL); CHECK(!b.sample(true, 0xFFFFFFF1UL)); CHECK(b.sample(true, 5));
+}
+
+int main() {
+    const struct { const char* name; void (*run)(); } tests[] = {
+#define TEST(name) {#name, name}
+        TEST(pulse_background_and_final_state), TEST(blocks_use_outgoing_gap), TEST(zero_gap_and_snapshot),
+        TEST(timing_wrap_lateness_and_long_phases), TEST(maximum_program_and_no_count_overflow),
+        TEST(minimum_pulses_and_stops), TEST(invalid_parameters_rejected), TEST(storage_round_trip_and_isolation),
+        TEST(storage_corruption_falls_back), TEST(storage_power_loss_every_byte), TEST(menu_steady_and_hints),
+        TEST(menu_edit_review_run_and_lock), TEST(menu_save_load_confirmations), TEST(menu_completion_and_maximum_rendering),
+        TEST(encoder_bounce_reversal_and_invalid_transitions), TEST(button_debounce_hold_and_wrap)
+    };
+    for (const auto& test : tests) {
+        try { test.run(); std::cout << "PASS " << test.name << '\n'; }
+        catch (const std::exception& e) { std::cerr << "FAIL " << e.what() << '\n'; return 1; }
+    }
+    std::cout << sizeof(tests) / sizeof(tests[0]) << " test groups passed\n";
+}
