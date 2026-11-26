@@ -12,7 +12,7 @@ Red/white percentages are independent settings within the original controller's 
 
 ## Interaction and light previews
 
-The physical right press is always OK (open/accept/confirm); the physical left press is always Back (return/cancel). Both physical knobs increase clockwise; the left electrical direction is inverted based on the operator's observation. A run presents Stop as its right-button action; Back also stops before returning home. Numeric presses never change scales. Repeated button hints have been removed from normal pages and remain available in Controls.
+The physical right press is always OK (open/accept/confirm); the physical left press is always Back (return/cancel). Both physical knobs increase clockwise; the left electrical direction is inverted based on the operator's observation. During a run, either press stops and turns off before returning home. The remaining time stays visible continuously in pulse and gap phases; no Stop hint alternates over it. Numeric presses never change scales. Repeated button hints have been removed from normal pages and remain available in Controls.
 
 Steady mode is a direct two-channel dimmer: left rotation controls red and right rotation controls white, with both values visible and immediately applied. Entering steady mode enables its remembered current-session mixture. Right OK returns home and holds that illumination; Home visibly says ON when either channel is nonzero. Back from steady or Home turns it off. Opening program editing or save/load disables steady illumination; opening Controls preserves it until Back. Power-up still starts at zero and off.
 
@@ -59,9 +59,10 @@ Saves happen only on explicit confirmation, while no program is running. Knob ch
 
 - macOS arm64; PlatformIO Core 6.2.0; Atmel AVR 5.1.0; AVR GCC 7.3.0; Arduino AVR package 5.2.0; LiquidCrystal 1.0.7.
 - `pio run -e uno -e uno_serial` succeeded for both environments.
-- The accelerated-controls revision compiled for both Uno environments. Memory sizes and the uploaded application hash are recorded in the device record. Stack use is additional to the reported static RAM.
+- The continuous-countdown revision compiled for both Uno environments. Memory sizes and the uploaded application hash are recorded in the device record. Stack use is additional to the reported static RAM.
 - 23 native test groups passed with AddressSanitizer and UndefinedBehaviorSanitizer: phase transitions, absolute background/pulse levels, completion, stop, multi-block gaps, minimum/maximum durations, maximum repeats, timer wrap, delayed scheduling, validation, EEPROM round trips/corruption/interrupted writes, menu operation, encoder/button handling, recovered output ranges, live preview acceptance/cancellation, separate scale selection, steady confirm/back/restart behavior, exact five-minute entry, explicit start from a block, acceleration precision/reversal/pause/wrap, context resets, and accelerated bounds.
 - The actual diagnostic parser was also host-tested for invalid/oversized input, save/load, live commands, run locking, event reporting, and UART backpressure.
+- The manual's 44 LCD captures come from the real portable controller. Its worked example also checks uninterrupted countdown rendering across both intervals of the former alternating display and saving/loading through an in-memory controller restart. These checks do not read or write the actual Uno's EEPROM.
 - Five Python tool tests passed: explicit upload-port selection, matching backup manifests, mismatched readback rejection, failed-read rejection, and detection of EEPROM reads that alias flash. These tests use mocked I/O and do not access a board.
 - All original handoff checksums still match.
 

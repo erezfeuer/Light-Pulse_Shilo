@@ -2,7 +2,15 @@
 
 Arduino Uno firmware for Shilo's red/white photosynthesis lamp. Keep steady manual illumination, or run repeatable pulse programs using the existing two push encoders and 16×2 display.
 
-**Status:** the revised firmware was flashed and verified on the actual Uno on 26 November 2026. It includes clockwise adjustment on both knobs, accelerated time/count editing, and a visible Start program action inside each block. The operator confirmed the display, controls, and lamp on/off operation with previous revisions; this revision still needs a hands-on check. Pulse/timing measurements are pending. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md), and the original binary is backed up locally. See the [device record](docs/device-2026-11-26.md) for upload verification.
+**Status:** the operator confirmed that the revised interface works well. The final display adjustment keeps the pulse/gap countdown continuously visible and was flashed and verified on the actual Uno on 26 November 2026. Electrical/optical timing measurements remain pending. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md), and the original binary is backed up locally. See the [device record](docs/device-2026-11-26.md) for upload verification.
+
+## User manual and printable label
+
+- [Illustrated user manual (8-page A4 PDF)](docs/print/Light-Pulse-user-manual.pdf): actual firmware screen text, every control, worked pulse examples, saving/loading, multiple blocks, and reference.
+- [Side-label A4 print sheet](docs/print/Light-Pulse-side-label-A4.pdf): print at **100% / Actual size**, check the 50 mm scale line, then cut at the marks. The label is **106 × 46 mm**, fitting inside the available 110 × 50 mm area.
+- [Label at its exact page size](docs/print/Light-Pulse-side-label-106x46mm.pdf): useful for custom-size printing.
+
+Programs persist in four EEPROM slots **only after Save program → choose slot → confirm**. OK accepts an edit in memory; it does not automatically save. Wait for **Program saved** before switching power off. After startup, Load program retrieves a saved slot; it does not run automatically. Steady-light settings are not stored.
 
 ## What is implemented
 
@@ -56,8 +64,10 @@ Block 1 of 1
 >Start program
 
 B1/2 P2/3
-PULSE  >Stop
+PULSE 100ms
 ```
+
+During a run, the second row continuously shows the remaining pulse or gap time. It no longer alternates to a Stop prompt; pressing either knob still stops and turns off.
 
 Pulse levels are **absolute**, not added to the background. For red pulses with constant white background, use the same white setting in background and pulse levels. The gap starts when a pulse ends. Between blocks, the outgoing block's gap applies. There is no gap after the final pulse of the final block. A zero gap joins consecutive pulses without an intervening background phase. [Firmware details](docs/firmware.md).
 
@@ -76,6 +86,16 @@ python3 -m unittest discover -s tests -p 'test_tools.py'
 The project pins Atmel AVR 5.1.0 and LiquidCrystal 1.0.7. PlatformIO installs the compiler and Arduino core. `uno` is the normal firmware; `uno_serial` is the diagnostic variant. The application runs at 8 MHz to reproduce the supplied source's timer carriers, with the Arduino timebase compiled for that same clock. The board, bootloader, and upload baud rate remain those of a standard Uno.
 
 Firmware entry point: [`firmware/light_pulse/light_pulse.ino`](firmware/light_pulse/light_pulse.ino). The shared, host-tested timing/menu/storage code is in [`lib/LightPulse/src/`](lib/LightPulse/src/).
+
+To regenerate the PDFs and their 44 screen captures without connecting a device:
+
+```sh
+python3 -m venv build/docs-venv
+build/docs-venv/bin/python -m pip install -r tools/requirements-docs.txt
+build/docs-venv/bin/python tools/build_user_docs.py
+```
+
+This compiles `tools/manual_screens.cpp` against the real controller, exercises the documented examples using an in-memory EEPROM, and renders vector PDFs with ReportLab. LCD text is also recorded in `docs/print/lcd-screens.json`. A C++ compiler is required; the generated PDFs are included for users who only need to read or print them.
 
 ## When the device arrives
 

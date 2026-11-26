@@ -1,0 +1,178 @@
+{
+  "home": [
+    "OFF  Light Pulse",
+    ">Steady light   "
+  ],
+  "steady": [
+    "Red    10% LIVE ",
+    "White   5% LIVE "
+  ],
+  "home_on": [
+    "ON   Light Pulse",
+    ">Steady light   "
+  ],
+  "home_program": [
+    "OFF  Light Pulse",
+    ">Pulse program* "
+  ],
+  "program": [
+    "Pulse program*  ",
+    ">Start program  "
+  ],
+  "background_red_menu": [
+    "Pulse program*  ",
+    ">Bg red 0%      "
+  ],
+  "background_red": [
+    "Bg red step 1%  ",
+    "0% LIVE         "
+  ],
+  "background_white": [
+    "Bg wht step 1%  ",
+    "10% LIVE        "
+  ],
+  "blocks_menu": [
+    "Pulse program*  ",
+    ">Blocks 1       "
+  ],
+  "blocks_one": [
+    "Block count     ",
+    "1  (1 to 4)     "
+  ],
+  "end_off": [
+    "After last pulse",
+    "Lights off      "
+  ],
+  "edit_block": [
+    "Pulse program*  ",
+    ">Edit block 1   "
+  ],
+  "block_red_menu": [
+    "Block 1 of 1    ",
+    ">Red 20%        "
+  ],
+  "pulse_red": [
+    "B1 red step 1%  ",
+    "25% LIVE        "
+  ],
+  "pulse_white": [
+    "B1 wht step 1%  ",
+    "10% LIVE        "
+  ],
+  "pulse_time": [
+    "On step 10ms    ",
+    "100ms           "
+  ],
+  "gap_seconds": [
+    "Gap step 1s     ",
+    "2.00s           "
+  ],
+  "gap_minute_step": [
+    "Gap step 1m     ",
+    "2.00s           "
+  ],
+  "gap_five_minutes": [
+    "Gap step 1m     ",
+    "5m00.00s        "
+  ],
+  "pulse_count": [
+    "Pulses step 1   ",
+    "10 pulses       "
+  ],
+  "block_start": [
+    "Block 1 of 1    ",
+    ">Start program  "
+  ],
+  "review": [
+    "1 blk 10 pls    ",
+    ">Start now      "
+  ],
+  "duration": [
+    "0h 45m 1s       ",
+    ">Start now      "
+  ],
+  "running_pulse": [
+    "B1/1 P1/10      ",
+    "PULSE 100ms     "
+  ],
+  "gap_start": [
+    "B1/1 P1/10      ",
+    "GAP 5m00.00s    "
+  ],
+  "running_gap": [
+    "B1/1 P1/10      ",
+    "GAP 4m54.00s    "
+  ],
+  "home_save": [
+    "OFF  Light Pulse",
+    ">Save program   "
+  ],
+  "save_slot": [
+    "Save program    ",
+    ">Slot 1         "
+  ],
+  "save_confirm": [
+    "Overwrite slot 1",
+    ">Save program   "
+  ],
+  "saved": [
+    "Program saved   ",
+    ">Home           "
+  ],
+  "home_load": [
+    "OFF  Light Pulse",
+    ">Load program   "
+  ],
+  "load_slot": [
+    "Load program    ",
+    ">Slot 1         "
+  ],
+  "load_confirm": [
+    "Replace program?",
+    ">Load slot 1    "
+  ],
+  "loaded": [
+    "Pulse program   ",
+    ">Start program  "
+  ],
+  "done_off": [
+    "Done: lights off",
+    ">Finish / off   "
+  ],
+  "done_background": [
+    "Done: background",
+    ">Finish / off   "
+  ],
+  "timing_fault": [
+    "Timing fault OFF",
+    ">Finish / off   "
+  ],
+  "empty_slot": [
+    "Empty/bad slot  ",
+    ">Home           "
+  ],
+  "controls": [
+    "Menus: left pick",
+    "Right press:OK  "
+  ],
+  "blocks_two": [
+    "Block count     ",
+    "2  (1 to 4)     "
+  ],
+  "edit_block_two": [
+    "Pulse program*  ",
+    ">Edit block 2   "
+  ],
+  "block_two": [
+    "Block 2 of 2    ",
+    ">Red 50%        "
+  ],
+  "multi_review": [
+    "2 blk 5 pls     ",
+    ">Start now      "
+  ],
+  "multi_duration": [
+    "0h 0m 14s       ",
+    ">Start now      "
+  ]
+}

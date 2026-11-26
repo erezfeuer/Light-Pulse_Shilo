@@ -74,6 +74,7 @@ The script requires the diagnostic startup banner before sending commands. It ru
 - Manual light: open Steady light, then turn left for red and right for white. Verify immediate independent dimming. OK should return home with the light held and ON visible; Back should switch off. Verify both settings reset to zero after a power cycle.
 - Intensity previews: open a background or pulse level editor and verify its LIVE mixture. Back must discard the draft; OK must keep it. Either should end the preview. Changing a scale must not change the light or value by itself.
 - Timing: verify 100 ms, 500 ms, 5 s, a minutes-long gap, and total multi-block duration. Compare pins and optical output with appropriate measurements.
+- Countdown: remaining time must stay visible throughout pulses and gaps, with no alternating Stop prompt. Either button must still stop the run.
 - Background: confirm it during every gap and after completion if selected. A zero background should be physically dark.
 - Save/load: save distinct programs to slots, power-cycle, load, review values, then run. Confirm startup remains off.
 - Stop: stop during pulse and background phases; verify both channels' off state. Confirm a finished background is extinguished when acknowledged.

@@ -379,12 +379,8 @@ void Controller::render(char (&a)[17], char (&b)[17], uint32_t nowUs) const {
             const Phase phase = runner_.phase();
             if (runner_.active()) {
                 LP_PRINT(a, "B%u/%u P%u/%u", runner_.blockIndex() + 1, runner_.program().blockCount, runner_.pulseIndex(), runner_.program().blocks[runner_.blockIndex()].cycles);
-                if ((nowUs / 2000000UL) % 2 == 0) {
-                    if (phase == Phase::Pulse) LP_PRINT(b, "PULSE  >Stop"); else LP_PRINT(b, "GAP    >Stop");
-                } else {
-                    char remaining[17]; formatTime(remaining, runner_.remainingMs(nowUs));
-                    if (phase == Phase::Pulse) LP_PRINT(b, "PULSE %s", remaining); else LP_PRINT(b, "GAP %s", remaining);
-                }
+                char remaining[17]; formatTime(remaining, runner_.remainingMs(nowUs));
+                if (phase == Phase::Pulse) LP_PRINT(b, "PULSE %s", remaining); else LP_PRINT(b, "GAP %s", remaining);
             } else {
                 if (phase == Phase::TimingFault) LP_PRINT(a, "Timing fault OFF");
                 else if (runner_.program().endBackground) LP_PRINT(a, "Done: background");
