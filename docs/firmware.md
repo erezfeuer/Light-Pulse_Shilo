@@ -8,7 +8,7 @@ Start immediately applies block 1's pulse levels. Each pulse ends in background 
 
 For a block followed by another block, duration is `count × (on + gap)`. For the last block it is `count × on + (count − 1) × gap`. Example: three 100 ms pulses with 200 ms gaps, followed by two 500 ms pulses with 1 s gaps, take 2.9 s including the inter-block gap. The total has no initial delay or final hold duration.
 
-Red/white percentages are independent PWM commands; their sum need not be 100%. They are not calibrated photon flux, and a numerically fixed mixture is not necessarily a fixed optical mixture.
+Red/white percentages are independent settings within the original controller's channel ranges; their sum need not be 100%. Red maps 0–100% to compare values 0–255, white to 0–100. The white mapping was recovered from the installed original binary before uploading. They are not calibrated photon flux, and a numerically fixed mixture is not necessarily a fixed optical mixture.
 
 ## Timing
 
@@ -31,24 +31,24 @@ The target use includes 100 ms pulses. The 10 ms lower setting limit is an avail
 
 The physical Uno has its normal 16 MHz oscillator. At the start of application setup, its CPU clock is divided by two. PlatformIO builds the entire Arduino application with `F_CPU=8000000`, so core timekeeping, LCD delays, and serial calculations agree with the application clock. No fuse or bootloader change is made. The stock bootloader still receives uploads at 115,200 baud before the application changes its clock. PlatformIO documents the [Uno target and clock override](https://docs.platformio.org/page/boards/atmelavr/uno.html); the [Arduino AVR timebase implementation](https://github.com/arduino/ArduinoCore-avr/blob/master/cores/arduino/wiring.c) uses the configured build clock.
 
-This predicts about 15.686 kHz on D10 and 31.25 kHz on D3, matching the **actual timer modes implied by the supplied source**. These are not measured values from the installed firmware. The original misplaced Timer1 waveform bit is not copied. Duplicate PWM outputs on D9/D11 are disabled; D9 remains exclusively LCD enable. No `analogWrite()` or `tone()` is used.
+This predicts about 15.686 kHz on D10 and 31.25 kHz on D3. Inspection of the installed original binary confirmed its divide-by-two clock and the same timer configurations implied by the supplied source. These are not oscilloscope measurements. The original misplaced Timer1 waveform bit is not copied. Duplicate PWM outputs on D9/D11 are disabled; D9 remains exclusively LCD enable. No `analogWrite()` or `tone()` is used.
 
-At 0% and 100%, the channel is disconnected from its timer and driven to a static logic level, avoiding residual PWM spikes at zero. Startup commands both channels off before LCD initialization. Reset/bootloader intervals precede application control, so absence of a reset-time optical flash still needs verification. Red/white assignment, active-high polarity, and encoder direction are explicit assumptions in `Hardware.h`. The shield's D10 backlight connection and A0 keypad overlap remain physical checks. The driver topology and allowed command range are not established by the source alone.
+At 0%, each channel is disconnected from its timer and driven to a static off level, avoiding residual PWM spikes at zero. Red 100% is static on. White 100% stays in PWM mode at compare=100, preserving the installed original controller's upper command. Startup commands both channels off before LCD initialization. Reset/bootloader intervals precede application control, so absence of a reset-time optical flash still needs verification. Red/white assignment, active-high polarity, and encoder direction are explicit assumptions in `Hardware.h`; channel ranges are in `OutputMapping.h`. The shield's D10 backlight connection and A0 keypad overlap remain physical checks. The driver topology and optical response are not established by binary inspection alone.
 
 ## Storage
 
 EEPROM bytes 0–511 hold four slots, two 64-byte banks per slot. Each record contains a magic identifier, schema version, payload size, generation number, explicitly encoded little-endian fields, CRC-16, and a final commit byte. The newer valid bank wins. Save invalidates the target commit byte, writes a full new record, then commits last; the older valid bank remains available throughout. Load validates ranges as well as the checksum. Empty, corrupted, or unsupported records do not replace the current program.
 
-Saves happen only on explicit confirmation, while no program is running. Knob changes cause no EEPROM writes. Startup loads no slot automatically and emits no light. Steady-mode settings are volatile. The original EEPROM is part of the pre-upload backup because saving new programs will reuse its address space.
+Saves happen only on explicit confirmation, while no program is running. Knob changes cause no EEPROM writes. Startup loads no slot automatically and emits no light. Steady-mode settings are volatile. The connected Uno's bootloader aliases EEPROM reads to flash; its EEPROM backup is invalid. The upload leaves EEPROM untouched, while saving new programs later reuses its address space. The backup tool now rejects this alias instead of treating repeated matching reads as a valid EEPROM backup.
 
 ## Validation recorded on 26 November 2026
 
 - macOS arm64; PlatformIO Core 6.2.0; Atmel AVR 5.1.0; AVR GCC 7.3.0; Arduino AVR package 5.2.0; LiquidCrystal 1.0.7.
 - `pio run -e uno -e uno_serial` succeeded for both environments.
-- Normal build: 14,796 bytes flash, 412 bytes static RAM. Diagnostic build: 18,490 bytes flash, 853 bytes static RAM. Stack use is additional.
-- 16 native test groups passed with AddressSanitizer and UndefinedBehaviorSanitizer: phase transitions, absolute background/pulse levels, completion, stop, multi-block gaps, minimum/maximum durations, maximum repeats, timer wrap, delayed scheduling, validation, EEPROM round trips/corruption/interrupted writes, menu operation, and encoder/button handling.
+- Uploaded normal build: 14,804 bytes flash, 412 bytes static RAM. Diagnostic build: 18,498 bytes flash, 853 bytes static RAM (compiled only). Stack use is additional.
+- 17 native test groups passed with AddressSanitizer and UndefinedBehaviorSanitizer: phase transitions, absolute background/pulse levels, completion, stop, multi-block gaps, minimum/maximum durations, maximum repeats, timer wrap, delayed scheduling, validation, EEPROM round trips/corruption/interrupted writes, menu operation, encoder/button handling, and the recovered output ranges.
 - The actual diagnostic parser was also host-tested for invalid/oversized input, save/load, live commands, run locking, event reporting, and UART backpressure.
-- Four Python tool tests passed: explicit upload-port selection, matching backup manifests, mismatched readback rejection, and failed-read rejection. These tests use mocked I/O and do not access a board.
+- Five Python tool tests passed: explicit upload-port selection, matching backup manifests, mismatched readback rejection, failed-read rejection, and detection of EEPROM reads that alias flash. These tests use mocked I/O and do not access a board.
 - All original handoff checksums still match.
 
-No firmware has been uploaded, no original-board backup has been taken, and no physical signal, LCD, encoder, or optical acceptance check has been completed yet.
+The normal firmware was uploaded and independently read back from the actual Uno. Its original flash is backed up twice; the bootloader is unchanged. The LCD and encoders remained attached, so the serial diagnostic build was not uploaded. Physical signal, LCD, encoder, and optical acceptance results are recorded separately in the [device record](device-2026-11-26.md).

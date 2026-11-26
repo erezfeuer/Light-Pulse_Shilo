@@ -9,7 +9,7 @@ Use a spare Uno if available. Otherwise preserve the original before replacing i
 python3 tools/backup_uno.py --port /dev/cu.YOUR_UNO
 ```
 
-The backup script uses read-only avrdude commands (`-n`, flash/EEPROM reads), checks the ATmega328P signature, reads twice, compares full-size images, and records SHA-256 values and logs in an ignored `backups/` folder. It never erases or writes the MCU. Opening the bootloader connection resets the controller, so do this outside an experiment. Two matching reads establish readback consistency, not a tested restoration. Bootloader support for EEPROM access varies; if readback fails or is suspicious, keep the original board intact and use a spare or an ISP readback. The original sketch and photos are preserved separately.
+The backup script uses read-only avrdude commands (`-n`, flash/EEPROM reads), checks the ATmega328P signature, reads twice, compares full-size images, and records SHA-256 values and logs in an ignored `backups/` folder. It never erases or writes the MCU. Opening the bootloader connection resets the controller, so do this outside an experiment. Two matching reads establish readback consistency, not a tested restoration. The tool also rejects EEPROM data identical to the flash prefix; this connected Uno's bootloader exhibits that alias. Its flash backup is valid, EEPROM backup is invalid, and the performed flash-only upload left EEPROM untouched. An ISP readback or a suitable application-side reader is needed to back up EEPROM accurately. If flash cannot be backed up, retain the original board and use a spare. The original sketch and photos are preserved separately.
 
 ## Confirm the wiring assumptions
 

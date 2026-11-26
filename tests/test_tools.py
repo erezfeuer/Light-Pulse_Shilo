@@ -33,7 +33,7 @@ class ToolTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.guard(["upload"])
 
-    def perform_backup(self, destination, mismatch=False, fail=False):
+    def perform_backup(self, destination, mismatch=False, fail=False, alias=False):
         def fake_run(command, **kwargs):
             self.assertIn("-n", command)
             self.assertIn("-D", command)
@@ -46,6 +46,8 @@ class ToolTests(unittest.TestCase):
                 self.assertEqual(operation, "r")
                 self.assertEqual(format_, "r")
                 content = bytes(range(256)) * (128 if memory == "flash" else 4)
+                if memory == "eeprom" and not alias:
+                    content = b'\xff' * 1024
                 if mismatch and filename.endswith("flash-2.bin"):
                     content = bytes([1]) + content[1:]
                 Path(filename).write_bytes(content)
@@ -76,6 +78,16 @@ class ToolTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.perform_backup(destination, fail=True)
             self.assertFalse(json.loads((destination / "manifest.json").read_text())["verified"])
+
+    def test_eeprom_flash_alias_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "backup"
+            with self.assertRaises(SystemExit):
+                self.perform_backup(destination, alias=True)
+            manifest = json.loads((destination / "manifest.json").read_text())
+            self.assertTrue(manifest["flash_verified"])
+            self.assertFalse(manifest["eeprom_verified"])
+            self.assertFalse(manifest["verified"])
 
 
 if __name__ == "__main__":

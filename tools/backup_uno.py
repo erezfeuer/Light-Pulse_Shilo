@@ -41,9 +41,17 @@ def main():
         if memory == "flash" and len(set(first)) == 1:
             raise SystemExit(f"Flash readback is uniform; backup is NOT verified: {destination}")
         records["files"][memory] = {"bytes": length, "sha256": hashlib.sha256(first).hexdigest()}
-    records["verified"] = True
+    records["flash_verified"] = True
+    flash = (destination / "flash-1.bin").read_bytes()
+    eeprom = (destination / "eeprom-1.bin").read_bytes()
+    records["eeprom_verified"] = eeprom != flash[:1024]
+    records["verified"] = records["eeprom_verified"]
     records["meaning"] = "Two identical readbacks; restoration and bootloader EEPROM support have not been physically verified."
+    if not records["eeprom_verified"]:
+        records["meaning"] = "Flash readback verified twice. EEPROM readback aliases the first 1024 flash bytes and is NOT a valid EEPROM backup."
     manifest.write_text(json.dumps(records, indent=2) + "\n")
+    if not records["eeprom_verified"]:
+        raise SystemExit(f"Flash backup verified at {destination}; EEPROM backup INVALID (bootloader returned flash data). No firmware or EEPROM was written.")
     print(f"Two matching flash/EEPROM readbacks saved to {destination}")
     print("This preserves binary data, not editable Arduino source. No firmware was written.")
 

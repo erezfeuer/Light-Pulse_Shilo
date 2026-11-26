@@ -1,5 +1,6 @@
 #include <Controller.h>
 #include <Input.h>
+#include <OutputMapping.h>
 #include <array>
 #include <cstring>
 #include <iostream>
@@ -281,6 +282,17 @@ void button_debounce_hold_and_wrap() {
     b.begin(false, 0xFFFFFFF0UL); CHECK(!b.sample(true, 0xFFFFFFF1UL)); CHECK(b.sample(true, 5));
 }
 
+void installed_output_ranges() {
+    CHECK(pwmCompare(0, kWhiteMaxDuty) == 0);
+    CHECK(pwmCompare(100, kWhiteMaxDuty) == 100);
+    CHECK(pwmCompare(100, kRedMaxDuty) == 255);
+    CHECK(pwmCompare(50, kRedMaxDuty) == 127);
+    for (uint8_t level = 0; level <= 100; ++level) {
+        CHECK(pwmCompare(level, kWhiteMaxDuty) == level);
+        CHECK(pwmCompare(level, kRedMaxDuty) == uint16_t(level) * 255 / 100);
+    }
+}
+
 int main() {
     const struct { const char* name; void (*run)(); } tests[] = {
 #define TEST(name) {#name, name}
@@ -289,7 +301,8 @@ int main() {
         TEST(minimum_pulses_and_stops), TEST(invalid_parameters_rejected), TEST(storage_round_trip_and_isolation),
         TEST(storage_corruption_falls_back), TEST(storage_power_loss_every_byte), TEST(menu_steady_and_hints),
         TEST(menu_edit_review_run_and_lock), TEST(menu_save_load_confirmations), TEST(menu_completion_and_maximum_rendering),
-        TEST(encoder_bounce_reversal_and_invalid_transitions), TEST(button_debounce_hold_and_wrap)
+        TEST(encoder_bounce_reversal_and_invalid_transitions), TEST(button_debounce_hold_and_wrap),
+        TEST(installed_output_ranges)
     };
     for (const auto& test : tests) {
         try { test.run(); std::cout << "PASS " << test.name << '\n'; }

@@ -1,5 +1,6 @@
 #include "Hardware.h"
 #include <Input.h>
+#include <OutputMapping.h>
 #include <LiquidCrystal.h>
 #include <avr/power.h>
 
@@ -28,10 +29,10 @@ bool leftPressed() { return !(PIND & _BV(PD1)); }
 bool rightPressed() { return !(PINC & _BV(PC2)); }
 
 void redOutput(uint8_t level) {
-    const uint8_t duty = uint16_t(level) * 255 / 100;
+    const uint8_t duty = pwmCompare(level, kRedMaxDuty);
     // detach the timer at endpoints to guarantee constant off/on logic levels
-    if (level == 0 || level == 100) {
-        if ((level == 100) == kRedActiveHigh) PORTB |= _BV(PB2); else PORTB &= ~_BV(PB2);
+    if (level == 0 || duty == 255) {
+        if ((duty == 255) == kRedActiveHigh) PORTB |= _BV(PB2); else PORTB &= ~_BV(PB2);
         TCCR1A &= ~(_BV(COM1B1) | _BV(COM1B0));
     } else {
         OCR1B = duty;
@@ -39,9 +40,10 @@ void redOutput(uint8_t level) {
     }
 }
 void whiteOutput(uint8_t level) {
-    const uint8_t duty = uint16_t(level) * 255 / 100;
-    if (level == 0 || level == 100) {
-        if ((level == 100) == kWhiteActiveHigh) PORTD |= _BV(PD3); else PORTD &= ~_BV(PD3);
+    const uint8_t duty = pwmCompare(level, kWhiteMaxDuty);
+    // white 100% remains pwm at compare=100, matching the original installed range
+    if (level == 0 || duty == 255) {
+        if ((duty == 255) == kWhiteActiveHigh) PORTD |= _BV(PD3); else PORTD &= ~_BV(PD3);
         TCCR2A &= ~(_BV(COM2B1) | _BV(COM2B0));
     } else {
         OCR2B = duty;

@@ -2,11 +2,11 @@
 
 Arduino Uno firmware for Shilo's red/white photosynthesis lamp. Keep steady manual illumination, or run repeatable pulse programs using the existing two push encoders and 16×2 display.
 
-**Status:** both Uno builds compile; automated host tests pass. Hardware upload, polarity/channel checks, LCD/encoder checks, and electrical/optical timing measurements are pending the instrument's arrival. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md).
+**Status:** the normal two-knob firmware was flashed to the actual Uno on 26 November 2026. Both the uploader's verification and a separate full-flash readback passed; the original bootloader is unchanged. LCD/encoder observations and lamp/timing checks are still pending. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md). See the [device record](docs/device-2026-11-26.md).
 
 ## What is implemented
 
-- Independent red/white settings for steady light, program background, and each pulse block (0–100% PWM commands).
+- Independent red/white settings for steady light, program background, and each pulse block (0–100% of each channel's original control range).
 - Up to four blocks in a program; each block specifies pulse levels, on-time, gap, and count.
 - On-time: 10 ms to 60 minutes. Gap: zero, or 10 ms to 60 minutes. Count: 1–9,999 pulses per block.
 - Four numbered save slots in EEPROM, explicit save/load confirmations, checksums, and two copies per slot to tolerate interrupted saves.
@@ -48,6 +48,8 @@ PULSE press=STOP
 
 Pulse levels are **absolute**, not added to the background. For red pulses with constant white background, use the same white setting in background and pulse levels. The gap starts when a pulse ends. Between blocks, the outgoing block's gap applies. There is no gap after the final pulse of the final block. A zero gap joins consecutive pulses without an intervening background phase. [Firmware details](docs/firmware.md).
 
+The installed original binary revealed that white used PWM compare values 0–100, while red used 0–255. This firmware preserves those ranges: displayed white 100% still corresponds to roughly 39% PWM duty. These settings are not calibrated photon flux.
+
 ## Build and test
 
 From this repository's root on this Mac:
@@ -66,4 +68,4 @@ Firmware entry point: [`firmware/light_pulse/light_pulse.ino`](firmware/light_pu
 
 Follow the [bench bring-up instructions](docs/bench.md): identify the actual Uno, preserve the original firmware or use a spare, verify the wiring assumptions, then upload to an explicitly specified port. The existing first encoder uses D0/D1, so the normal build disables serial. **The serial build requires disconnecting that encoder's D0/D1 connections.** A serial console cannot diagnose the full original two-knob interface simultaneously on that wiring.
 
-No board has been flashed by this project yet. The device detected during development was an ESP32 and was not opened or changed.
+The original Uno application has a verified binary backup. Its bootloader returns flash data for EEPROM reads, so the EEPROM readback is explicitly marked invalid. The flash upload did not write EEPROM. The unrelated ESP32 seen during initial development was not opened or changed.
