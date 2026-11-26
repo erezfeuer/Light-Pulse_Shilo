@@ -2,7 +2,7 @@
 
 Arduino Uno firmware for Shilo's red/white photosynthesis lamp. Keep steady manual illumination, or run repeatable pulse programs using the existing two push encoders and 16×2 display.
 
-**Status:** the normal two-knob firmware was flashed to the actual Uno on 26 November 2026. The operator confirmed a readable display and responding controls, and the physical left/right assignment was corrected and reflashed with verification. The first upload also passed a separate full-flash readback; its bootloader was unchanged. Lamp/timing checks are still pending. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md). See the [device record](docs/device-2026-11-26.md).
+**Status:** the revised live-dimming interface was flashed and verified on the actual Uno on 26 November 2026. The operator confirmed the display, controls, and lamp on/off operation with the previous interface; the revised feel still needs an operator check. Pulse/timing measurements are pending. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md), and the original binary is backed up locally. See the [device record](docs/device-2026-11-26.md).
 
 ## What is implemented
 
@@ -18,32 +18,35 @@ Arduino Uno firmware for Shilo's red/white photosynthesis lamp. Keep steady manu
 
 | Action | Result |
 | --- | --- |
-| Turn left | Choose a menu item or parameter |
-| Turn right | Change the selected value |
-| Press right | Open/confirm an action; on a number, change adjustment step |
-| Press left | Back; leaving steady mode turns its outputs off |
+| Press right | Always OK: open the selected item, accept an edit, or confirm an action |
+| Press left | Always Back: leave a menu or cancel an unconfirmed parameter edit |
+| Turn knobs in steady mode | Left = red, right = white; both update the light immediately |
+| Turn knobs in menus | Left selects an item; press right to open it |
+| Turn knobs in a parameter editor | Left selects the displayed step; right changes the value |
 | Press either during a run | Stop and command both channels off |
 
-The home menu contains **Steady light**, **Pulse program**, **Load program**, **Save program**, **All lights off**, and **Knob help**. Startup is always off; loading a saved program does not start it.
+The home menu contains **Steady light**, **Pulse program**, **Load program**, **Save program**, **All lights off**, and **Controls**. Startup is always off; loading a saved program does not start it.
 
-For steady light, set Red and White, then choose **Turn ON**. For pulses, set the background, number of blocks, and end behavior; open **Edit block 1** to set its pulse levels, on-time, gap, and count. Use **Review & run** to review the total pulse count and duration (turn left between the two), then press right to start.
+For steady light, open **Steady light** and turn the knobs: **left changes red, right changes white**, one percentage point per detent. Both values appear together and take effect immediately. There is no separate Turn ON menu. Right press confirms the mixture and returns home with the light still running; the home screen shows **ON**. Left press from steady mode or home turns it off. Reopening steady mode resumes its current-session settings; a power cycle resets them to zero. Opening a pulse program or storage menu turns steady light off.
 
-Time adjustment steps cycle through **10 ms, 100 ms, 1 s, 10 s, 1 minute**. The current step and units appear on the screen. Level steps are 1%/10%; count steps are 1/10/100. `*` marks an unsaved program. **Knob help** explains the controls on the instrument.
+For pulses, select a parameter and press **OK** to edit it. Turn the right knob to change the value and the left knob to choose its adjustment step. **OK accepts** and returns to the same menu item; **Back cancels** and restores the previous value. Editing background or pulse intensity previews the corresponding red/white mixture and shows **LIVE**; leaving that editor ends the preview. Browsing a parameter, changing times/counts, and reviewing a program do not emit light. Use **Review & run** to review total pulse count and duration (turn left between the two), then press right to start.
+
+In parameter editors, the left knob selects **10 ms, 100 ms, 1 s, 10 s, or 1 minute** for time, **1%/10%** for levels, or **1/10/100** for count. The current step appears beside `L:` and the value beside `R:`. Presses never change the step size. `*` marks an unsaved program; OK accepts an edit in memory, while **Save program** explicitly stores it in EEPROM. **Controls** explains the gestures on the instrument.
 
 Example LCD pages:
 
 ```text
-OFF L:pick R:OK
->Pulse program*
+L:Red  10% Back
+R:Wht   5% OK
 
-Background white
-30% +1% R:step
+Bg white L:+1%
+R:30% LIVE
 
-B1 On +10ms
-100ms R:step
+B1 on L:+100ms
+R:1.00s
 
 B1/2 P2/3
-PULSE press=STOP
+PULSE R:Stop
 ```
 
 Pulse levels are **absolute**, not added to the background. For red pulses with constant white background, use the same white setting in background and pulse levels. The gap starts when a pulse ends. Between blocks, the outgoing block's gap applies. There is no gap after the final pulse of the final block. A zero gap joins consecutive pulses without an intervening background phase. [Firmware details](docs/firmware.md).

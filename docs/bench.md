@@ -15,7 +15,7 @@ The backup script uses read-only avrdude commands (`-n`, flash/EEPROM reads), ch
 
 The new build assumes D10 is red, D3 is white, and each driver's command is active-high. Confirm the channels, low/high behavior, frequency, and useful range against the original instrument. Check the shield's D10 backlight and A0 keypad connections. The analog encoder pins retain the original external biasing; floating inputs require investigation rather than masking with arbitrary settings.
 
-The physical right encoder uses D0 and D1, shared with the Uno's USB UART. During upload its contacts may load the serial lines. For diagnostics, disconnect its D0/D1 connections: the diagnostic firmware drives D1 as serial TX, which must not be shorted by the encoder's push switch. Its D2 lead can remain; the right encoder is ignored in that build. The physical left knob still works for selection/back, and serial `l`, `r`, `ok`, and `back` commands can exercise the menu. To check both physical knobs together, restore the normal build and original wiring. These physical positions were confirmed by the operator after the first upload.
+The physical right encoder uses D0 and D1, shared with the Uno's USB UART. During upload its contacts may load the serial lines. For diagnostics, disconnect its D0/D1 connections: the diagnostic firmware drives D1 as serial TX, which must not be shorted by the encoder's push switch. Its D2 lead can remain; the right encoder is ignored in that build. The physical left knob remains active (menu selection, editor scale, or steady red; press Back). Serial `l`, `r`, `ok`, and `back` commands exercise the same revised interactions. To check both physical knobs together, restore the normal build and original wiring. These physical positions were confirmed by the operator after the first upload.
 
 ## Upload the chosen build
 
@@ -68,8 +68,9 @@ The script requires the diagnostic startup banner before sending commands. It ru
 
 - Startup/reset and zero levels: verify the lamp's actual state; verify red/white mapping and direction independently.
 - LCD: read every menu and both rows; check for garbling, unwanted backlight changes, or interference during PWM updates.
-- Knobs: check one menu step per detent, direction, bounce, step-size changes, and both stop buttons. Reverse the direction constants only if the physical controls need it.
-- Manual light: each color changes independently and stays fixed when the other is adjusted.
+- Knobs: check one menu step per detent, direction, bounce, left-turn scale selection in editors, OK acceptance, Back cancellation, and both stop buttons. Reverse the direction constants only if the physical controls need it.
+- Manual light: open Steady light, then turn left for red and right for white. Verify immediate independent dimming. OK should return home with the light held and ON visible; Back should switch off. Verify both settings reset to zero after a power cycle.
+- Intensity previews: open a background or pulse level editor and verify its LIVE mixture. Back must discard the draft; OK must keep it. Either should end the preview. Changing a scale must not change the light or value by itself.
 - Timing: verify 100 ms, 500 ms, 5 s, a minutes-long gap, and total multi-block duration. Compare pins and optical output with appropriate measurements.
 - Background: confirm it during every gap and after completion if selected. A zero background should be physically dark.
 - Save/load: save distinct programs to slots, power-cycle, load, review values, then run. Confirm startup remains off.

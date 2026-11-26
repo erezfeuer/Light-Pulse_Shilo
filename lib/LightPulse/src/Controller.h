@@ -3,7 +3,7 @@
 #include "Storage.h"
 
 namespace lightpulse {
-enum class Screen : uint8_t { Home, Steady, Program, Block, Review, Run, Load, Save, ConfirmLoad, ConfirmSave, Message, Help };
+enum class Screen : uint8_t { Home, Steady, Program, Block, Review, Run, Load, Save, ConfirmLoad, ConfirmSave, Message, Help, Edit };
 
 class Controller {
 public:
@@ -39,9 +39,15 @@ private:
     uint8_t step_ = 0;
     uint8_t slot_ = 0;
     uint8_t message_ = 0;
+    Screen editParent_ = Screen::Program;
+    uint8_t editSelection_ = 0;
+    uint32_t editValue_ = 0;
     uint8_t itemCount() const;
     void go(Screen screen);
-    void edit(int8_t steps);
-    void cycleStep();
+    void beginEdit();
+    void finishEdit(bool accept);
+    void editValue(int8_t steps);
+    bool editingLevel() const;
+    uint8_t stepCount() const;
 };
 }

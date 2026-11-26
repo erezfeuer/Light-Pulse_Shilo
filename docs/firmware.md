@@ -10,6 +10,14 @@ For a block followed by another block, duration is `count × (on + gap)`. For th
 
 Red/white percentages are independent settings within the original controller's channel ranges; their sum need not be 100%. Red maps 0–100% to compare values 0–255, white to 0–100. The white mapping was recovered from the installed original binary before uploading. They are not calibrated photon flux, and a numerically fixed mixture is not necessarily a fixed optical mixture.
 
+## Interaction and light previews
+
+The physical right press is always OK (open/accept/confirm); the physical left press is always Back (return/cancel). A run presents Stop as its right-button action; Back also stops before returning home. Numeric presses never change scales.
+
+Steady mode is a direct two-channel dimmer: left rotation controls red and right rotation controls white, with both values visible and immediately applied. Entering steady mode enables its remembered current-session mixture. Right OK returns home and holds that illumination; Home visibly says ON when either channel is nonzero. Back from steady or Home turns it off. Opening program editing or save/load disables steady illumination; opening Controls preserves it until Back. Power-up still starts at zero and off.
+
+Program and block menus are browse-only. OK opens a draft parameter editor; left rotation selects step size and right rotation changes the draft value. OK commits the value and returns to the same item. Back discards it and returns to that item. Intensity editors output a LIVE preview of the complete background or block pulse mixture, including the other channel. Accepting or canceling ends the preview. Other parameter editors and program review output zero. EEPROM is written only by explicit Save, and the running program remains immutable.
+
 ## Timing
 
 `Runner` uses unsigned microsecond differences, so phase timing works across the roughly 71.6-minute `micros()` wrap. The maximum single phase is 60 minutes. Totals use 64 bits; four blocks of 9,999 cycles are supported without arithmetic overflow. The running program is a snapshot, and the controller rejects edits and storage operations during a run.
@@ -45,8 +53,8 @@ Saves happen only on explicit confirmation, while no program is running. Knob ch
 
 - macOS arm64; PlatformIO Core 6.2.0; Atmel AVR 5.1.0; AVR GCC 7.3.0; Arduino AVR package 5.2.0; LiquidCrystal 1.0.7.
 - `pio run -e uno -e uno_serial` succeeded for both environments.
-- Uploaded normal build: 14,804 bytes flash, 412 bytes static RAM. Diagnostic build after correcting the physical encoder assignment: 18,444 bytes flash, 853 bytes static RAM (compiled only). Stack use is additional.
-- 17 native test groups passed with AddressSanitizer and UndefinedBehaviorSanitizer: phase transitions, absolute background/pulse levels, completion, stop, multi-block gaps, minimum/maximum durations, maximum repeats, timer wrap, delayed scheduling, validation, EEPROM round trips/corruption/interrupted writes, menu operation, encoder/button handling, and the recovered output ranges.
+- The live-controls revision compiled for both Uno environments. Memory sizes and the uploaded application hash are recorded in the device record. Stack use is additional to the reported static RAM.
+- 20 native test groups passed with AddressSanitizer and UndefinedBehaviorSanitizer: phase transitions, absolute background/pulse levels, completion, stop, multi-block gaps, minimum/maximum durations, maximum repeats, timer wrap, delayed scheduling, validation, EEPROM round trips/corruption/interrupted writes, menu operation, encoder/button handling, recovered output ranges, live preview acceptance/cancellation, separate scale selection, and steady confirm/back/restart behavior.
 - The actual diagnostic parser was also host-tested for invalid/oversized input, save/load, live commands, run locking, event reporting, and UART backpressure.
 - Five Python tool tests passed: explicit upload-port selection, matching backup manifests, mismatched readback rejection, failed-read rejection, and detection of EEPROM reads that alias flash. These tests use mocked I/O and do not access a board.
 - All original handoff checksums still match.

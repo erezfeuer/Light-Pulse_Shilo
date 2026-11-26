@@ -197,27 +197,45 @@ void storage_power_loss_every_byte() {
     }
 }
 
+void selectItem(Controller& c, int8_t item) {
+    c.left(-100); c.left(item);
+}
+
+void changeField(Controller& c, uint8_t item, int8_t delta, int8_t step = 0) {
+    selectItem(c, item); c.enter(0); CHECK(c.screen() == Screen::Edit);
+    c.left(step); c.right(delta); c.enter(0);
+}
+
 void menu_steady_and_hints() {
     Memory memory; ProgramStore store(memory); Controller c(store);
     CHECK(c.output() == levels(0, 0)); CHECK(row(c, 1).find("Steady") != std::string::npos);
-    c.enter(0); c.right(10); CHECK(c.output() == levels(0, 0));
-    c.enter(0); c.right(2); c.left(1); c.right(5);
-    c.left(1); c.enter(0); CHECK(c.output() == levels(30, 5));
-    c.left(-2); c.right(1); CHECK(c.output() == levels(31, 5));
+    c.enter(0); c.left(10); CHECK(c.output() == levels(10, 0));
+    c.right(5); CHECK(c.output() == levels(10, 5));
+    CHECK(row(c, 0).find("Red  10%") != std::string::npos);
+    CHECK(row(c, 1).find("Wht   5%") != std::string::npos);
+    c.enter(0); CHECK(c.screen() == Screen::Home && c.output() == levels(10, 5));
+    CHECK(row(c, 0).find("ON ") == 0);
+    c.left(1); CHECK(c.output() == levels(10, 5));
+    c.enter(0); CHECK(c.screen() == Screen::Program && c.output() == levels(0, 0));
+    c.back(); selectItem(c, 0); c.enter(0); CHECK(c.output() == levels(10, 5));
     c.back(); CHECK(c.output() == levels(0, 0));
     c.left(5); c.enter(0); CHECK(c.screen() == Screen::Help);
-    for (int i = 0; i < 4; ++i) { CHECK(row(c, 0).size() == 16); c.left(1); }
+    for (int i = 0; i < 5; ++i) { CHECK(row(c, 0).size() == 16); c.left(1); }
 }
 
 void menu_edit_review_run_and_lock() {
     Memory memory; ProgramStore store(memory); Controller c(store);
     c.left(1); c.enter(0); CHECK(c.screen() == Screen::Program);
-    c.left(1); c.right(5); c.left(1); c.right(10);
-    c.left(1); c.right(1); CHECK(c.program().blockCount == 2);
-    c.left(2); c.enter(0); CHECK(c.screen() == Screen::Block);
-    c.right(10); c.left(2); c.right(5); CHECK(c.program().blocks[0].onMs == 150);
-    c.enter(0); c.right(1); CHECK(c.program().blocks[0].onMs == 250);
-    c.back(); c.enter(0); CHECK(c.screen() == Screen::Review);
+    changeField(c, 1, 5); changeField(c, 2, 10);
+    changeField(c, 3, 1); CHECK(c.program().blockCount == 2);
+    selectItem(c, 5); c.enter(0); CHECK(c.screen() == Screen::Block);
+    changeField(c, 0, 10);
+    selectItem(c, 2); c.enter(0); c.right(5);
+    CHECK(c.program().blocks[0].onMs == 100);
+    CHECK(row(c, 1).find("150ms") != std::string::npos);
+    c.left(1); c.right(1); c.enter(0); CHECK(c.program().blocks[0].onMs == 250);
+    CHECK(c.screen() == Screen::Block && c.output() == levels(0, 0));
+    c.back(); selectItem(c, 0); c.enter(0); CHECK(c.screen() == Screen::Review);
     c.left(1); CHECK(row(c, 0).find("s") != std::string::npos);
     c.enter(0); CHECK(c.runner().active()); CHECK(c.output() == levels(30, 0));
     const Program snapshot = c.program(); c.left(5); c.right(10);
@@ -234,9 +252,10 @@ void menu_save_load_confirmations() {
     c.enter(0); c.enter(0); CHECK(memory.writes == 64 && !c.dirty());
     CHECK(row(c, 0).find("saved") != std::string::npos);
     c.enter(0); Program other = example(); CHECK(c.setProgram(other)); CHECK(c.dirty());
-    c.back(); c.left(2); c.enter(0); c.enter(0); c.back(); CHECK(same(c.program(), other));
+    c.back(); selectItem(c, 2); c.enter(0); c.enter(0); c.back(); CHECK(same(c.program(), other));
     c.enter(0); c.enter(0); CHECK(same(c.program(), defaultProgram()) && !c.dirty());
-    c.enter(0); c.left(2); c.enter(0); c.left(1); c.enter(0); c.enter(0);
+    CHECK(c.screen() == Screen::Program);
+    c.back(); selectItem(c, 2); c.enter(0); c.left(1); c.enter(0); c.enter(0);
     CHECK(row(c, 0).find("Empty") != std::string::npos);
 }
 
@@ -249,15 +268,69 @@ void menu_completion_and_maximum_rendering() {
     for (auto& b : p.blocks) { b.pulse = levels(100, 100); b.onMs = 3600000; b.gapMs = 3600000; b.cycles = 9999; }
     CHECK(c.setProgram(p)); c.enter(0); row(c, 0); c.left(1); row(c, 0); c.back();
     for (int block = 0; block < 4; ++block) {
-        c.left(5 + block); c.enter(0);
-        for (int field = 0; field < 6; ++field) {
-            row(c, 0); row(c, 1); c.enter(0);
-            if (field != 5) c.left(1);
+        selectItem(c, 5 + block); c.enter(0);
+        for (int field = 0; field < 5; ++field) {
+            selectItem(c, field); row(c, 0); row(c, 1); c.enter(0);
+            CHECK(c.screen() == Screen::Edit);
+            c.left(100); row(c, 0); row(c, 1); c.back();
+            CHECK(c.screen() == Screen::Block);
         }
-        CHECK(c.screen() == Screen::Program);
+        c.back(); CHECK(c.screen() == Screen::Program);
     }
     CHECK(c.start(0)); row(c, 0); c.tick(3600005001UL);
     CHECK(row(c, 0).find("Timing fault") != std::string::npos && c.output() == levels(0, 0));
+}
+
+void live_preview_accept_and_cancel() {
+    Memory memory; ProgramStore store(memory); Controller c(store);
+    CHECK(c.setProgram(example())); CHECK(c.save(0)); CHECK(!c.dirty());
+    selectItem(c, 1); c.enter(0); CHECK(c.output() == levels(5, 30));
+    c.right(10); CHECK(c.output() == levels(15, 30));
+    CHECK(c.program().background == levels(5, 30));
+    CHECK(row(c, 1).find("LIVE") != std::string::npos);
+    c.back(); CHECK(c.output() == levels(0, 0) && !c.dirty());
+    CHECK(c.program().background == levels(5, 30));
+    c.enter(0); c.right(10); c.enter(0);
+    CHECK(c.program().background == levels(15, 30) && c.dirty());
+    CHECK(c.output() == levels(0, 0) && c.screen() == Screen::Program);
+    selectItem(c, 5); c.enter(0); c.enter(0);
+    CHECK(c.output() == levels(60, 30));
+    c.left(1); CHECK(c.output() == levels(60, 30));
+    c.right(10); CHECK(c.output() == levels(100, 30));
+    c.back(); CHECK(c.program().blocks[0].pulse == levels(60, 30));
+    CHECK(c.output() == levels(0, 0));
+    changeField(c, 1, -10); CHECK(c.program().blocks[0].pulse == levels(60, 20));
+    CHECK(memory.writes == 64);
+}
+
+void scale_selection_is_separate_from_confirmation() {
+    Memory memory; ProgramStore store(memory); Controller c(store);
+    CHECK(c.setProgram(example())); selectItem(c, 5); c.enter(0);
+    selectItem(c, 2); c.enter(0); c.left(4);
+    CHECK(row(c, 0).find("L:+1m") != std::string::npos);
+    c.right(2); CHECK(c.program().blocks[0].onMs == 100);
+    CHECK(row(c, 1).find("2m00.10s") != std::string::npos);
+    c.back(); CHECK(c.program().blocks[0].onMs == 100 && c.screen() == Screen::Block);
+    c.enter(0); c.left(4); c.right(100); c.enter(0);
+    CHECK(c.program().blocks[0].onMs == 3600000 && c.screen() == Screen::Block);
+    selectItem(c, 4); c.enter(0); c.left(2); c.right(20); c.enter(0);
+    CHECK(c.program().blocks[0].cycles == 2003);
+    c.enter(0); c.left(2); c.right(-100); c.enter(0); CHECK(c.program().blocks[0].cycles == 1);
+    selectItem(c, 3); c.enter(0); c.left(4); c.right(-100); c.enter(0);
+    CHECK(c.program().blocks[0].gapMs == 0 && validProgram(c.program()));
+}
+
+void steady_confirm_back_and_restart() {
+    Memory memory; ProgramStore store(memory); Controller c(store);
+    c.enter(0); c.left(100); c.right(100); c.enter(0);
+    CHECK(c.output() == levels(100, 100));
+    c.back(); CHECK(c.output() == levels(0, 0));
+    c.enter(0); CHECK(c.output() == levels(100, 100));
+    c.left(-100); c.right(-100); CHECK(c.output() == levels(0, 0));
+    c.left(10); c.enter(0); selectItem(c, 4); c.enter(0);
+    CHECK(c.output() == levels(0, 0));
+    Controller reboot(store); CHECK(reboot.output() == levels(0, 0));
+    reboot.enter(0); CHECK(reboot.output() == levels(0, 0));
 }
 
 void encoder_bounce_reversal_and_invalid_transitions() {
@@ -302,7 +375,8 @@ int main() {
         TEST(storage_corruption_falls_back), TEST(storage_power_loss_every_byte), TEST(menu_steady_and_hints),
         TEST(menu_edit_review_run_and_lock), TEST(menu_save_load_confirmations), TEST(menu_completion_and_maximum_rendering),
         TEST(encoder_bounce_reversal_and_invalid_transitions), TEST(button_debounce_hold_and_wrap),
-        TEST(installed_output_ranges)
+        TEST(installed_output_ranges), TEST(live_preview_accept_and_cancel),
+        TEST(scale_selection_is_separate_from_confirmation), TEST(steady_confirm_back_and_restart)
     };
     for (const auto& test : tests) {
         try { test.run(); std::cout << "PASS " << test.name << '\n'; }
