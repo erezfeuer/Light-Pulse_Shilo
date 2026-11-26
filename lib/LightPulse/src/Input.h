@@ -2,6 +2,27 @@
 #include <stdint.h>
 
 namespace lightpulse {
+class EncoderAcceleration {
+public:
+    void reset() { direction_ = 0; streak_ = 0; }
+    uint8_t sample(int8_t direction, uint32_t nowMs) {
+        if (!direction) return 1;
+        const int8_t sign = direction > 0 ? 1 : -1;
+        const uint32_t elapsed = nowMs - lastMs_;
+        if (sign != direction_ || elapsed > 140) streak_ = 0;
+        else if (streak_ < 5) ++streak_;
+        direction_ = sign;
+        lastMs_ = nowMs;
+        // require sustained rotation; the first two clicks and reversals stay precise
+        if (streak_ >= 5 && elapsed <= 60) return 100;
+        return streak_ >= 2 ? 10 : 1;
+    }
+private:
+    uint32_t lastMs_ = 0;
+    int8_t direction_ = 0;
+    uint8_t streak_ = 0;
+};
+
 class Encoder {
 public:
     void begin(uint8_t state) { previous_ = state & 3; partial_ = 0; }

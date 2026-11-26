@@ -2,7 +2,7 @@
 
 Arduino Uno firmware for Shilo's red/white photosynthesis lamp. Keep steady manual illumination, or run repeatable pulse programs using the existing two push encoders and 16×2 display.
 
-**Status:** the revised live-dimming interface was flashed and verified on the actual Uno on 26 November 2026. The operator confirmed the display, controls, and lamp on/off operation with the previous interface; the revised feel still needs an operator check. Pulse/timing measurements are pending. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md), and the original binary is backed up locally. See the [device record](docs/device-2026-11-26.md).
+**Status:** the revised firmware was flashed and verified on the actual Uno on 26 November 2026. It includes clockwise adjustment on both knobs, accelerated time/count editing, and a visible Start program action inside each block. The operator confirmed the display, controls, and lamp on/off operation with previous revisions; this revision still needs a hands-on check. Pulse/timing measurements are pending. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md), and the original binary is backed up locally. See the [device record](docs/device-2026-11-26.md) for upload verification.
 
 ## What is implemented
 
@@ -23,30 +23,40 @@ Arduino Uno firmware for Shilo's red/white photosynthesis lamp. Keep steady manu
 | Turn knobs in steady mode | Left = red, right = white; both update the light immediately |
 | Turn knobs in menus | Left selects an item; press right to open it |
 | Turn knobs in a parameter editor | Left selects the displayed step; right changes the value |
+| Spin right quickly when editing time or pulse count | Larger jumps; slow down or reverse for precision |
 | Press either during a run | Stop and command both channels off |
 
-The home menu contains **Steady light**, **Pulse program**, **Load program**, **Save program**, **All lights off**, and **Controls**. Startup is always off; loading a saved program does not start it.
+The home menu contains **Steady light**, **Pulse program**, **Load program**, **Save program**, **All lights off**, and **Controls**. Both knobs increase clockwise. Startup is always off; loading a saved program does not start it. Button reminders are collected in Controls rather than repeated on every screen.
 
 For steady light, open **Steady light** and turn the knobs: **left changes red, right changes white**, one percentage point per detent. Both values appear together and take effect immediately. There is no separate Turn ON menu. Right press confirms the mixture and returns home with the light still running; the home screen shows **ON**. Left press from steady mode or home turns it off. Reopening steady mode resumes its current-session settings; a power cycle resets them to zero. Opening a pulse program or storage menu turns steady light off.
 
-For pulses, select a parameter and press **OK** to edit it. Turn the right knob to change the value and the left knob to choose its adjustment step. **OK accepts** and returns to the same menu item; **Back cancels** and restores the previous value. Editing background or pulse intensity previews the corresponding red/white mixture and shows **LIVE**; leaving that editor ends the preview. Browsing a parameter, changing times/counts, and reviewing a program do not emit light. Use **Review & run** to review total pulse count and duration (turn left between the two), then press right to start.
+For pulses, select a parameter and press **OK** to edit it. Turn the right knob to change the value and the left knob to choose its adjustment step. **OK accepts**; **Back cancels** and restores the previous value. Editing background or pulse intensity previews the corresponding red/white mixture and shows **LIVE**; leaving that editor ends the preview. Browsing a parameter, changing times/counts, and reviewing a program do not emit light.
 
-In parameter editors, the left knob selects **10 ms, 100 ms, 1 s, 10 s, or 1 minute** for time, **1%/10%** for levels, or **1/10/100** for count. The current step appears beside `L:` and the value beside `R:`. Presses never change the step size. `*` marks an unsaved program; OK accepts an edit in memory, while **Save program** explicitly stores it in EEPROM. **Controls** explains the gestures on the instrument.
+**To start:** select **Start program**, either at the top of Pulse program or at the bottom of any block. Confirming the pulse count automatically highlights that action. Press right to review, then press right on **Start now** to run the entire program from block 1. Turn left during review to see pulse count or duration. Back returns to the menu you came from. There is no two-button start shortcut.
+
+In parameter editors, the left knob selects **10 ms, 100 ms, 1 s, 10 s, or 1 minute** for time, **1%/10%** for levels, or **1/10/100** for count. The top row labels the base **step** and the bottom row shows the value. Gaps open with a seconds step, or minutes if already at least a minute. Pulse times open at 10 ms, 1 s, or 1 minute according to their current value. A fast right turn accelerates time/count changes by 10 or 100; slow turns, reversals, and entering an editor restore precise adjustment. Menus and live light levels do not accelerate.
+
+**For a five-minute gap:** open Gap, turn left until **Gap step 1m**, then turn right slowly to **5m00.00s** and press right. From the default two-second gap this takes two left clicks and five right clicks. Time adjustments land on the selected step's grid, so the first minute click gives exactly one minute. Selecting a step alone leaves the value unchanged. Select seconds or milliseconds for fine adjustments.
+
+Presses never change the step size. `*` marks an unsaved program; OK accepts an edit in memory, while **Save program** explicitly stores it in EEPROM. **Controls** explains the gestures on the instrument.
 
 Example LCD pages:
 
 ```text
-L:Red  10% Back
-R:Wht   5% OK
+Red    10% LIVE
+White   5% LIVE
 
-Bg white L:+1%
-R:30% LIVE
+Bg wht step 1%
+30% LIVE
 
-B1 on L:+100ms
-R:1.00s
+Gap step 1m
+5m00.00s
+
+Block 1 of 1
+>Start program
 
 B1/2 P2/3
-PULSE R:Stop
+PULSE  >Stop
 ```
 
 Pulse levels are **absolute**, not added to the background. For red pulses with constant white background, use the same white setting in background and pulse levels. The gap starts when a pulse ends. Between blocks, the outgoing block's gap applies. There is no gap after the final pulse of the final block. A zero gap joins consecutive pulses without an intervening background phase. [Firmware details](docs/firmware.md).

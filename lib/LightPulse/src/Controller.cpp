@@ -15,6 +15,14 @@ uint32_t changed(uint32_t value, int8_t ticks, uint32_t step, uint32_t low, uint
     if (next < int32_t(low)) return low;
     return next > int32_t(high) ? high : uint32_t(next);
 }
+uint32_t changedTime(uint32_t value, int8_t ticks, uint32_t step, uint32_t low, uint32_t high) {
+    if (!ticks) return value;
+    // land on the selected time grid so 2 seconds becomes 1 minute, then 2 minutes
+    const uint32_t remainder = value % step;
+    if (ticks > 0) value -= remainder;
+    else if (remainder) value += step - remainder;
+    return changed(value, ticks, step, low, high);
+}
 uint32_t timeStep(uint8_t index) {
     switch (index) {
         case 0: return 10;
@@ -45,14 +53,15 @@ void Controller::go(Screen screen) {
     screen_ = screen;
     selection_ = 0;
     step_ = 0;
+    acceleration_.reset();
 }
 
 uint8_t Controller::itemCount() const {
     switch (screen_) {
         case Screen::Home: return 6;
-        case Screen::Help: return 5;
+        case Screen::Help: return 6;
         case Screen::Program: return 5 + program_.blockCount;
-        case Screen::Block: return 5;
+        case Screen::Block: return 6;
         case Screen::Load:
         case Screen::Save: return kSlots;
         case Screen::Review: return 2;
@@ -62,6 +71,7 @@ uint8_t Controller::itemCount() const {
 
 void Controller::left(int8_t steps) {
     if (locked()) return;
+    if (steps) acceleration_.reset();
     if (screen_ == Screen::Steady) {
         steady_.red = changed(steady_.red, steps, 1, 0, 100);
     } else if (screen_ == Screen::Edit) {
@@ -72,9 +82,16 @@ void Controller::left(int8_t steps) {
 }
 
 void Controller::right(int8_t steps) {
+    acceleration_.reset();
     if (locked()) return;
     if (screen_ == Screen::Steady) steady_.white = changed(steady_.white, steps, 1, 0, 100);
     else if (screen_ == Screen::Edit) editValue(steps);
+}
+
+void Controller::rightAt(int8_t steps, uint32_t nowMs) {
+    if (screen_ == Screen::Edit && editParent_ == Screen::Block && editSelection_ >= 2) {
+        editValue(steps, acceleration_.sample(steps, nowMs));
+    } else right(steps);
 }
 
 bool Controller::editingLevel() const {
@@ -109,17 +126,22 @@ void Controller::beginEdit() {
         }
     }
     go(Screen::Edit);
+    if (editParent_ == Screen::Block && (editSelection_ == 2 || editSelection_ == 3)) {
+        if (editValue_ >= 60000) step_ = 4;
+        else if (editSelection_ == 3 || editValue_ >= 1000) step_ = 2;
+    }
 }
 
-void Controller::editValue(int8_t steps) {
+void Controller::editValue(int8_t steps, uint8_t multiplier) {
     if (editingLevel()) editValue_ = changed(editValue_, steps, step_ ? 10 : 1, 0, 100);
     else if (editParent_ == Screen::Program) {
         if (editSelection_ == 3) editValue_ = changed(editValue_, steps, 1, 1, kMaxBlocks);
         else editValue_ = changed(editValue_, steps, 1, 0, 1);
     } else if (editSelection_ == 4) {
-        editValue_ = changed(editValue_, steps, step_ == 0 ? 1 : (step_ == 1 ? 10 : 100), 1, kMaxCycles);
+        const uint32_t step = step_ == 0 ? 1 : (step_ == 1 ? 10 : 100);
+        editValue_ = changed(editValue_, steps, step * multiplier, 1, kMaxCycles);
     } else {
-        editValue_ = changed(editValue_, steps, timeStep(step_), editSelection_ == 2 ? kMinPulseMs : 0, kMaxTimeMs);
+        editValue_ = changedTime(editValue_, steps, timeStep(step_) * multiplier, editSelection_ == 2 ? kMinPulseMs : 0, kMaxTimeMs);
         if (editValue_ > 0 && editValue_ < kMinPulseMs) editValue_ = steps < 0 ? 0 : kMinPulseMs;
     }
 }
@@ -147,13 +169,14 @@ void Controller::finishEdit(bool accept) {
     }
     go(editParent_);
     selection_ = editSelection_;
+    if (accept && editParent_ == Screen::Block && editSelection_ == 4) selection_ = 5;
 }
 
 void Controller::back() {
     if (locked()) { allOff(); return; }
     if (screen_ == Screen::Edit) { finishEdit(false); return; }
     if (screen_ == Screen::Block) { go(Screen::Program); selection_ = 5 + block_; }
-    else if (screen_ == Screen::Review) go(Screen::Program);
+    else if (screen_ == Screen::Review) { go(reviewParent_); selection_ = reviewSelection_; }
     else if (screen_ == Screen::ConfirmLoad) { go(Screen::Load); selection_ = slot_; }
     else if (screen_ == Screen::ConfirmSave) { go(Screen::Save); selection_ = slot_; }
     else {
@@ -164,6 +187,12 @@ void Controller::back() {
         else if (previous == Screen::Load) selection_ = 2;
         else if (previous == Screen::Save) selection_ = 3;
     }
+}
+
+void Controller::review() {
+    reviewParent_ = screen_;
+    reviewSelection_ = selection_;
+    go(Screen::Review);
 }
 
 void Controller::enter(uint32_t nowUs) {
@@ -184,11 +213,13 @@ void Controller::enter(uint32_t nowUs) {
             break;
         case Screen::Steady: go(Screen::Home); break;
         case Screen::Program:
-            if (selection_ == 0) go(Screen::Review);
+            if (selection_ == 0) review();
             else if (selection_ <= 4) beginEdit();
             else { block_ = selection_ - 5; go(Screen::Block); }
             break;
-        case Screen::Block: beginEdit(); break;
+        case Screen::Block:
+            if (selection_ == 5) review(); else beginEdit();
+            break;
         case Screen::Edit: finishEdit(true); break;
         case Screen::Review: start(nowUs); break;
         case Screen::Load:
@@ -274,8 +305,8 @@ void Controller::render(char (&a)[17], char (&b)[17], uint32_t nowUs) const {
     a[0] = b[0] = '\0';
     switch (screen_) {
         case Screen::Home:
-            if (steadyOn_ && (steady_.red || steady_.white)) LP_PRINT(a, "ON  L:menu R:OK");
-            else LP_PRINT(a, "OFF L:menu R:OK");
+            if (steadyOn_ && (steady_.red || steady_.white)) LP_PRINT(a, "ON   Light Pulse");
+            else LP_PRINT(a, "OFF  Light Pulse");
             switch (selection_) {
                 case 0: LP_PRINT(b, ">Steady light"); break;
                 case 1: LP_PRINT(b, ">Pulse program%c", dirty_ ? '*' : ' '); break;
@@ -286,12 +317,12 @@ void Controller::render(char (&a)[17], char (&b)[17], uint32_t nowUs) const {
             }
             break;
         case Screen::Steady:
-            LP_PRINT(a, "L:Red %3u%% Back", steady_.red);
-            LP_PRINT(b, "R:Wht %3u%% OK", steady_.white);
+            LP_PRINT(a, "Red   %3u%% LIVE", steady_.red);
+            LP_PRINT(b, "White %3u%% LIVE", steady_.white);
             break;
         case Screen::Program:
-            LP_PRINT(a, "Program%c L:Back", dirty_ ? '*' : ' ');
-            if (selection_ == 0) LP_PRINT(b, ">Review & run");
+            LP_PRINT(a, "Pulse program%c", dirty_ ? '*' : ' ');
+            if (selection_ == 0) LP_PRINT(b, ">Start program");
             else if (selection_ == 1) LP_PRINT(b, ">Bg red %u%%", program_.background.red);
             else if (selection_ == 2) LP_PRINT(b, ">Bg white %u%%", program_.background.white);
             else if (selection_ == 3) LP_PRINT(b, ">Blocks %u", program_.blockCount);
@@ -301,80 +332,81 @@ void Controller::render(char (&a)[17], char (&b)[17], uint32_t nowUs) const {
             break;
         case Screen::Block: {
             const Block& block = program_.blocks[block_];
-            LP_PRINT(a, "Block %u L:Back", block_ + 1);
+            LP_PRINT(a, "Block %u of %u", block_ + 1, program_.blockCount);
             if (selection_ == 0) LP_PRINT(b, ">Red %u%%", block.pulse.red);
             else if (selection_ == 1) LP_PRINT(b, ">White %u%%", block.pulse.white);
             else if (selection_ < 4) {
                 char value[17]; formatTime(value, selection_ == 2 ? block.onMs : block.gapMs);
                 if (selection_ == 2) LP_PRINT(b, ">On %s", value); else LP_PRINT(b, ">Gap %s", value);
-            } else LP_PRINT(b, ">Pulses %u", block.cycles);
+            } else if (selection_ == 4) LP_PRINT(b, ">Pulses %u", block.cycles);
+            else LP_PRINT(b, ">Start program");
             break;
         }
         case Screen::Edit:
             if (editingLevel()) {
                 const uint8_t step = step_ ? 10 : 1;
                 if (editParent_ == Screen::Program) {
-                    if (editSelection_ == 1) LP_PRINT(a, "Bg red L:+%u%%", step);
-                    else LP_PRINT(a, "Bg white L:+%u%%", step);
+                    if (editSelection_ == 1) LP_PRINT(a, "Bg red step %u%%", step);
+                    else LP_PRINT(a, "Bg wht step %u%%", step);
                 } else {
-                    if (editSelection_ == 0) LP_PRINT(a, "B%u red L:+%u%%", block_ + 1, step);
-                    else LP_PRINT(a, "B%u white L:+%u%%", block_ + 1, step);
+                    if (editSelection_ == 0) LP_PRINT(a, "B%u red step %u%%", block_ + 1, step);
+                    else LP_PRINT(a, "B%u wht step %u%%", block_ + 1, step);
                 }
-                LP_PRINT(b, "R:%u%% LIVE", unsigned(editValue_));
+                LP_PRINT(b, "%u%% LIVE", unsigned(editValue_));
             } else if (editParent_ == Screen::Program) {
-                if (editSelection_ == 3) { LP_PRINT(a, "Block count"); LP_PRINT(b, "R:%u  (1 to 4)", unsigned(editValue_)); }
-                else { LP_PRINT(a, "After last pulse"); if (editValue_) LP_PRINT(b, "R:Background"); else LP_PRINT(b, "R:Lights off"); }
+                if (editSelection_ == 3) { LP_PRINT(a, "Block count"); LP_PRINT(b, "%u  (1 to 4)", unsigned(editValue_)); }
+                else { LP_PRINT(a, "After last pulse"); if (editValue_) LP_PRINT(b, "Background"); else LP_PRINT(b, "Lights off"); }
             } else if (editSelection_ == 4) {
-                LP_PRINT(a, "B%u count L:+%u", block_ + 1, step_ == 0 ? 1 : (step_ == 1 ? 10 : 100));
-                LP_PRINT(b, "R:%u pulses", unsigned(editValue_));
+                LP_PRINT(a, "Pulses step %u", step_ == 0 ? 1 : (step_ == 1 ? 10 : 100));
+                LP_PRINT(b, "%u pulses", unsigned(editValue_));
             } else {
                 char stepText[17], value[17];
                 formatStep(stepText, timeStep(step_)); formatTime(value, editValue_);
-                if (editSelection_ == 2) LP_PRINT(a, "B%u on L:+%s", block_ + 1, stepText);
-                else LP_PRINT(a, "B%u gap L:+%s", block_ + 1, stepText);
-                LP_PRINT(b, "R:%s", value);
+                if (editSelection_ == 2) LP_PRINT(a, "On step %s", stepText);
+                else LP_PRINT(a, "Gap step %s", stepText);
+                LP_PRINT(b, "%s", value);
             }
             break;
         case Screen::Review:
-            if (selection_ == 0) LP_PRINT(a, "%u blocks %lupls", program_.blockCount, static_cast<unsigned long>(totalCycles(program_)));
+            if (selection_ == 0) LP_PRINT(a, "%u blk %lu pls", program_.blockCount, static_cast<unsigned long>(totalCycles(program_)));
             else {
                 const uint32_t seconds = (totalDurationMs(program_) + 999) / 1000;
                 LP_PRINT(a, "%luh %lum %lus", static_cast<unsigned long>(seconds / 3600), static_cast<unsigned long>((seconds / 60) % 60), static_cast<unsigned long>(seconds % 60));
             }
-            LP_PRINT(b, "L:Back R:Start");
+            LP_PRINT(b, ">Start now");
             break;
         case Screen::Run: {
             const Phase phase = runner_.phase();
             if (runner_.active()) {
                 LP_PRINT(a, "B%u/%u P%u/%u", runner_.blockIndex() + 1, runner_.program().blockCount, runner_.pulseIndex(), runner_.program().blocks[runner_.blockIndex()].cycles);
                 if ((nowUs / 2000000UL) % 2 == 0) {
-                    if (phase == Phase::Pulse) LP_PRINT(b, "PULSE R:Stop"); else LP_PRINT(b, "BG    R:Stop");
+                    if (phase == Phase::Pulse) LP_PRINT(b, "PULSE  >Stop"); else LP_PRINT(b, "GAP    >Stop");
                 } else {
                     char remaining[17]; formatTime(remaining, runner_.remainingMs(nowUs));
-                    if (phase == Phase::Pulse) LP_PRINT(b, "PULSE %s", remaining); else LP_PRINT(b, "BG %s", remaining);
+                    if (phase == Phase::Pulse) LP_PRINT(b, "PULSE %s", remaining); else LP_PRINT(b, "GAP %s", remaining);
                 }
             } else {
                 if (phase == Phase::TimingFault) LP_PRINT(a, "Timing fault OFF");
                 else if (runner_.program().endBackground) LP_PRINT(a, "Done: background");
                 else LP_PRINT(a, "Done: lights off");
-                LP_PRINT(b, "L:Back R:OK");
+                LP_PRINT(b, ">Finish / off");
             }
             break;
         }
         case Screen::Load:
         case Screen::Save:
-            if (screen_ == Screen::Load) LP_PRINT(a, "Load L:Back R:OK"); else LP_PRINT(a, "Save L:Back R:OK");
+            if (screen_ == Screen::Load) LP_PRINT(a, "Load program"); else LP_PRINT(a, "Save program");
             LP_PRINT(b, ">Slot %u", selection_ + 1);
             break;
         case Screen::ConfirmLoad:
-            LP_PRINT(a, "Load %u? replace", slot_ + 1); LP_PRINT(b, "L:Back R:OK"); break;
+            LP_PRINT(a, "Replace program?"); LP_PRINT(b, ">Load slot %u", slot_ + 1); break;
         case Screen::ConfirmSave:
-            LP_PRINT(a, "Save %u? replace", slot_ + 1); LP_PRINT(b, "L:Back R:OK"); break;
+            LP_PRINT(a, "Overwrite slot %u?", slot_ + 1); LP_PRINT(b, ">Save program"); break;
         case Screen::Message:
             if (message_ == 1) LP_PRINT(a, "Empty/bad slot");
             else if (message_ == 2) LP_PRINT(a, "Program saved");
             else LP_PRINT(a, "Save failed");
-            LP_PRINT(b, "L:Back R:OK");
+            LP_PRINT(b, ">Home");
             break;
         case Screen::Help:
             switch (selection_) {
@@ -382,6 +414,7 @@ void Controller::render(char (&a)[17], char (&b)[17], uint32_t nowUs) const {
                 case 1: LP_PRINT(a, "Edit: L=step"); LP_PRINT(b, "R=value OK=apply"); break;
                 case 2: LP_PRINT(a, "Steady: L=red"); LP_PRINT(b, "R=white LIVE"); break;
                 case 3: LP_PRINT(a, "Left press:Back"); LP_PRINT(b, "Right press:OK"); break;
+                case 4: LP_PRINT(a, "Spin R: faster"); LP_PRINT(b, "Time / pulses"); break;
                 default: LP_PRINT(a, "Run: R=Stop"); LP_PRINT(b, "L=Back and off"); break;
             }
             break;

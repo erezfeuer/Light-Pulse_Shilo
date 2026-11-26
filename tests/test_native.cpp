@@ -211,8 +211,8 @@ void menu_steady_and_hints() {
     CHECK(c.output() == levels(0, 0)); CHECK(row(c, 1).find("Steady") != std::string::npos);
     c.enter(0); c.left(10); CHECK(c.output() == levels(10, 0));
     c.right(5); CHECK(c.output() == levels(10, 5));
-    CHECK(row(c, 0).find("Red  10%") != std::string::npos);
-    CHECK(row(c, 1).find("Wht   5%") != std::string::npos);
+    CHECK(row(c, 0).find("Red    10% LIVE") != std::string::npos);
+    CHECK(row(c, 1).find("White   5% LIVE") != std::string::npos);
     c.enter(0); CHECK(c.screen() == Screen::Home && c.output() == levels(10, 5));
     CHECK(row(c, 0).find("ON ") == 0);
     c.left(1); CHECK(c.output() == levels(10, 5));
@@ -220,7 +220,7 @@ void menu_steady_and_hints() {
     c.back(); selectItem(c, 0); c.enter(0); CHECK(c.output() == levels(10, 5));
     c.back(); CHECK(c.output() == levels(0, 0));
     c.left(5); c.enter(0); CHECK(c.screen() == Screen::Help);
-    for (int i = 0; i < 5; ++i) { CHECK(row(c, 0).size() == 16); c.left(1); }
+    for (int i = 0; i < 6; ++i) { CHECK(row(c, 0).size() == 16); c.left(1); }
 }
 
 void menu_edit_review_run_and_lock() {
@@ -233,7 +233,7 @@ void menu_edit_review_run_and_lock() {
     selectItem(c, 2); c.enter(0); c.right(5);
     CHECK(c.program().blocks[0].onMs == 100);
     CHECK(row(c, 1).find("150ms") != std::string::npos);
-    c.left(1); c.right(1); c.enter(0); CHECK(c.program().blocks[0].onMs == 250);
+    c.left(1); c.right(1); c.enter(0); CHECK(c.program().blocks[0].onMs == 200);
     CHECK(c.screen() == Screen::Block && c.output() == levels(0, 0));
     c.back(); selectItem(c, 0); c.enter(0); CHECK(c.screen() == Screen::Review);
     c.left(1); CHECK(row(c, 0).find("s") != std::string::npos);
@@ -241,8 +241,8 @@ void menu_edit_review_run_and_lock() {
     const Program snapshot = c.program(); c.left(5); c.right(10);
     CHECK(same(c.program(), snapshot)); CHECK(!c.setProgram(example())); CHECK(!c.setSteady(levels(5, 5)));
     CHECK(!c.save(0) && !c.load(0));
-    c.tick(250000); CHECK(c.output() == levels(5, 10));
-    c.enter(250010); CHECK(c.output() == levels(0, 0) && c.screen() == Screen::Home);
+    c.tick(200000); CHECK(c.output() == levels(5, 10));
+    c.enter(200010); CHECK(c.output() == levels(0, 0) && c.screen() == Screen::Home);
 }
 
 void menu_save_load_confirmations() {
@@ -307,15 +307,15 @@ void scale_selection_is_separate_from_confirmation() {
     Memory memory; ProgramStore store(memory); Controller c(store);
     CHECK(c.setProgram(example())); selectItem(c, 5); c.enter(0);
     selectItem(c, 2); c.enter(0); c.left(4);
-    CHECK(row(c, 0).find("L:+1m") != std::string::npos);
+    CHECK(row(c, 0).find("step 1m") != std::string::npos);
     c.right(2); CHECK(c.program().blocks[0].onMs == 100);
-    CHECK(row(c, 1).find("2m00.10s") != std::string::npos);
+    CHECK(row(c, 1).find("2m00.00s") != std::string::npos);
     c.back(); CHECK(c.program().blocks[0].onMs == 100 && c.screen() == Screen::Block);
     c.enter(0); c.left(4); c.right(100); c.enter(0);
     CHECK(c.program().blocks[0].onMs == 3600000 && c.screen() == Screen::Block);
     selectItem(c, 4); c.enter(0); c.left(2); c.right(20); c.enter(0);
     CHECK(c.program().blocks[0].cycles == 2003);
-    c.enter(0); c.left(2); c.right(-100); c.enter(0); CHECK(c.program().blocks[0].cycles == 1);
+    selectItem(c, 4); c.enter(0); c.left(2); c.right(-100); c.enter(0); CHECK(c.program().blocks[0].cycles == 1);
     selectItem(c, 3); c.enter(0); c.left(4); c.right(-100); c.enter(0);
     CHECK(c.program().blocks[0].gapMs == 0 && validProgram(c.program()));
 }
@@ -331,6 +331,87 @@ void steady_confirm_back_and_restart() {
     CHECK(c.output() == levels(0, 0));
     Controller reboot(store); CHECK(reboot.output() == levels(0, 0));
     reboot.enter(0); CHECK(reboot.output() == levels(0, 0));
+}
+
+void five_minute_gap_and_explicit_start() {
+    Memory memory; ProgramStore store(memory); Controller c(store);
+    c.left(1); c.enter(0);
+    CHECK(row(c, 1).find(">Start program") == 0);
+    selectItem(c, 5); c.enter(0); selectItem(c, 3); c.enter(0);
+    CHECK(row(c, 0).find("Gap step 1s") == 0);
+    c.left(2); CHECK(row(c, 0).find("Gap step 1m") == 0);
+    // changing the scale alone preserves the original two seconds
+    CHECK(row(c, 1).find("2.00s") == 0);
+    for (uint32_t t = 0; t < 1000; t += 200) c.rightAt(1, t);
+    CHECK(row(c, 1).find("5m00.00s") == 0);
+    CHECK(c.program().blocks[0].gapMs == 2000);
+    c.enter(0); CHECK(c.program().blocks[0].gapMs == 300000);
+    c.enter(0); CHECK(row(c, 0).find("Gap step 1m") == 0);
+    c.left(-2); c.right(-1); CHECK(row(c, 1).find("4m59.00s") == 0);
+    c.back(); CHECK(c.program().blocks[0].gapMs == 300000);
+    selectItem(c, 4); c.enter(0); c.right(2); c.enter(0);
+    CHECK(c.screen() == Screen::Block && row(c, 1).find(">Start program") == 0);
+    CHECK(!c.runner().active() && c.output() == levels(0, 0));
+    c.enter(0); CHECK(c.screen() == Screen::Review);
+    CHECK(row(c, 1).find(">Start now") == 0 && !c.runner().active());
+    c.back(); CHECK(c.screen() == Screen::Block && row(c, 1).find(">Start program") == 0);
+    c.enter(0); c.enter(1000); CHECK(c.runner().active());
+    CHECK(c.runner().program().blocks[0].cycles == 12);
+    c.back(); CHECK(c.output() == levels(0, 0));
+}
+
+void acceleration_precision_pause_reversal_and_wrap() {
+    EncoderAcceleration acceleration;
+    CHECK(acceleration.sample(1, 0) == 1);
+    CHECK(acceleration.sample(1, 50) == 1);
+    CHECK(acceleration.sample(1, 100) == 10);
+    CHECK(acceleration.sample(1, 150) == 10);
+    CHECK(acceleration.sample(1, 200) == 10);
+    CHECK(acceleration.sample(1, 250) == 100);
+    CHECK(acceleration.sample(1, 350) == 10);
+    CHECK(acceleration.sample(1, 550) == 1);
+    CHECK(acceleration.sample(-1, 560) == 1);
+    CHECK(acceleration.sample(-1, 570) == 1);
+    CHECK(acceleration.sample(-1, 580) == 10);
+    acceleration.reset(); CHECK(acceleration.sample(-1, 590) == 1);
+    acceleration.reset(); CHECK(acceleration.sample(1, 0xFFFFFFE0UL) == 1);
+    CHECK(acceleration.sample(1, 0xFFFFFFF0UL) == 1);
+    CHECK(acceleration.sample(1, 10) == 10);
+}
+
+void accelerated_edits_limits_and_context_reset() {
+    Memory memory; ProgramStore store(memory); Controller c(store);
+    c.left(1); c.enter(0); selectItem(c, 5); c.enter(0);
+    selectItem(c, 4); c.enter(0);
+    for (uint32_t t = 0; t <= 250; t += 50) c.rightAt(1, t);
+    CHECK(row(c, 1).find("142 pulses") == 0);
+    c.rightAt(-1, 260); CHECK(row(c, 1).find("141 pulses") == 0);
+    c.rightAt(1, 500); CHECK(row(c, 1).find("142 pulses") == 0);
+    c.left(1); c.rightAt(1, 510); CHECK(row(c, 1).find("152 pulses") == 0);
+    c.back(); CHECK(c.program().blocks[0].cycles == 10);
+    c.enter(0); c.rightAt(1, 520); CHECK(row(c, 1).find("11 pulses") == 0);
+    c.left(2);
+    for (uint32_t t = 600; t <= 850; t += 50) c.rightAt(1, t);
+    c.enter(0); CHECK(c.program().blocks[0].cycles == kMaxCycles);
+    selectItem(c, 4); c.enter(0); c.left(2);
+    for (uint32_t t = 1000; t <= 1250; t += 50) c.rightAt(-1, t);
+    c.enter(0); CHECK(c.program().blocks[0].cycles == 1);
+    selectItem(c, 3); c.enter(0); c.left(2);
+    for (uint32_t t = 1400; t <= 1650; t += 50) c.rightAt(127, t);
+    c.enter(0); CHECK(c.program().blocks[0].gapMs == kMaxTimeMs);
+    c.enter(0);
+    for (uint32_t t = 1800; t <= 2050; t += 50) c.rightAt(-127, t);
+    c.enter(0); CHECK(c.program().blocks[0].gapMs == 0);
+    selectItem(c, 2); c.enter(0);
+    for (uint32_t t = 2200; t <= 2450; t += 50) c.rightAt(-127, t);
+    c.enter(0); CHECK(c.program().blocks[0].onMs == kMinPulseMs);
+    // rapid right turns cannot select menu actions or accelerate live light levels
+    c.back(); selectItem(c, 0);
+    for (uint32_t t = 2600; t <= 2850; t += 50) c.rightAt(1, t);
+    CHECK(row(c, 1).find(">Start program") == 0 && !c.runner().active());
+    c.back(); selectItem(c, 0); c.enter(0);
+    for (uint32_t t = 3000; t <= 3250; t += 50) c.rightAt(1, t);
+    CHECK(c.output() == levels(0, 6));
 }
 
 void encoder_bounce_reversal_and_invalid_transitions() {
@@ -376,7 +457,9 @@ int main() {
         TEST(menu_edit_review_run_and_lock), TEST(menu_save_load_confirmations), TEST(menu_completion_and_maximum_rendering),
         TEST(encoder_bounce_reversal_and_invalid_transitions), TEST(button_debounce_hold_and_wrap),
         TEST(installed_output_ranges), TEST(live_preview_accept_and_cancel),
-        TEST(scale_selection_is_separate_from_confirmation), TEST(steady_confirm_back_and_restart)
+        TEST(scale_selection_is_separate_from_confirmation), TEST(steady_confirm_back_and_restart),
+        TEST(five_minute_gap_and_explicit_start), TEST(acceleration_precision_pause_reversal_and_wrap),
+        TEST(accelerated_edits_limits_and_context_reset)
     };
     for (const auto& test : tests) {
         try { test.run(); std::cout << "PASS " << test.name << '\n'; }

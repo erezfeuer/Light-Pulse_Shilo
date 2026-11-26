@@ -108,7 +108,7 @@ void pollControls(Controller& controller) {
     bool enter = false;
 #if !LP_SERIAL_DIAGNOSTICS
     const int8_t right = rightEncoder.sample(rightState());
-    if (right) controller.right(right * kRightDirection);
+    if (right) controller.rightAt(right * kRightDirection, nowMs);
     enter = rightButton.sample(rightPressed(), nowMs);
 #endif
     // handle at most one press so a simultaneous stop cannot reopen another page

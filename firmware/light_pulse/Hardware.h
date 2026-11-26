@@ -5,7 +5,8 @@
 // these source-derived assumptions must be checked against the original unit
 constexpr bool kRedActiveHigh = true;
 constexpr bool kWhiteActiveHigh = true;
-constexpr int8_t kLeftDirection = 1;
+// the operator verified opposite electrical directions for the two physical knobs
+constexpr int8_t kLeftDirection = -1;
 constexpr int8_t kRightDirection = 1;
 
 void beginHardware();

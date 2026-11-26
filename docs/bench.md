@@ -68,7 +68,9 @@ The script requires the diagnostic startup banner before sending commands. It ru
 
 - Startup/reset and zero levels: verify the lamp's actual state; verify red/white mapping and direction independently.
 - LCD: read every menu and both rows; check for garbling, unwanted backlight changes, or interference during PWM updates.
-- Knobs: check one menu step per detent, direction, bounce, left-turn scale selection in editors, OK acceptance, Back cancellation, and both stop buttons. Reverse the direction constants only if the physical controls need it.
+- Knobs: check clockwise increase on both knobs, one menu step per detent, bounce, left-turn scale selection in editors, OK acceptance, Back cancellation, and both stop buttons. The left direction was reversed after the operator reported it was backwards.
+- Range editing: in Gap select step 1m with the left knob, then reach exactly five minutes with slow right turns. Spin right quickly in time/count editors to check larger jumps, then pause or reverse to check precise correction. Menu movement and intensity changes must remain unaccelerated.
+- Starting: confirm pulse count and check that Start program is highlighted. It should open review, then Start now runs from block 1. Back from review must return to the originating block/program menu without starting.
 - Manual light: open Steady light, then turn left for red and right for white. Verify immediate independent dimming. OK should return home with the light held and ON visible; Back should switch off. Verify both settings reset to zero after a power cycle.
 - Intensity previews: open a background or pulse level editor and verify its LIVE mixture. Back must discard the draft; OK must keep it. Either should end the preview. Changing a scale must not change the light or value by itself.
 - Timing: verify 100 ms, 500 ms, 5 s, a minutes-long gap, and total multi-block duration. Compare pins and optical output with appropriate measurements.
