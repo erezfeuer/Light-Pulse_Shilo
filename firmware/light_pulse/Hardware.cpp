@@ -7,11 +7,11 @@
 using namespace lightpulse;
 namespace {
 LiquidCrystal lcd(8, 9, 4, 5, 6, 7);
-Encoder rightEncoder;
-Button rightButton;
-#if !LP_SERIAL_DIAGNOSTICS
 Encoder leftEncoder;
 Button leftButton;
+#if !LP_SERIAL_DIAGNOSTICS
+Encoder rightEncoder;
+Button rightButton;
 #endif
 Levels previous{ };
 bool firstOutput = true;
@@ -21,12 +21,13 @@ uint8_t cursor = 0;
 uint32_t lastRender = 0;
 uint32_t lastCharacter = 0;
 
-uint8_t rightState() { return PINC & 3; }
+// physical left is the analog-header encoder; physical right shares the uart
+uint8_t leftState() { return PINC & 3; }
+bool leftPressed() { return !(PINC & _BV(PC2)); }
 #if !LP_SERIAL_DIAGNOSTICS
-uint8_t leftState() { return ((PIND >> 2) & 1) | ((PIND & 1) << 1); }
-bool leftPressed() { return !(PIND & _BV(PD1)); }
+uint8_t rightState() { return ((PIND >> 2) & 1) | ((PIND & 1) << 1); }
+bool rightPressed() { return !(PIND & _BV(PD1)); }
 #endif
-bool rightPressed() { return !(PINC & _BV(PC2)); }
 
 void redOutput(uint8_t level) {
     const uint8_t duty = pwmCompare(level, kRedMaxDuty);
@@ -77,15 +78,15 @@ void beginHardware() {
     pinMode(2, INPUT_PULLUP);
     pinMode(0, INPUT_PULLUP);
     pinMode(1, INPUT_PULLUP);
-    leftEncoder.begin(leftState());
-    leftButton.begin(leftPressed(), millis());
+    rightEncoder.begin(rightState());
+    rightButton.begin(rightPressed(), millis());
 #endif
     // preserve the original external pull-up arrangement on the analog header
     pinMode(A0, INPUT);
     pinMode(A1, INPUT);
     pinMode(A2, INPUT);
-    rightEncoder.begin(rightState());
-    rightButton.begin(rightPressed(), millis());
+    leftEncoder.begin(leftState());
+    leftButton.begin(leftPressed(), millis());
     lcd.begin(16, 2);
     for (uint8_t row = 0; row < 2; ++row)
         for (uint8_t col = 0; col < 16; ++col) shown[row][col] = '\0';
@@ -101,15 +102,15 @@ void applyLight(Levels levels) {
 
 void pollControls(Controller& controller) {
     const uint32_t nowMs = millis();
-    bool back = false;
-#if !LP_SERIAL_DIAGNOSTICS
     const int8_t left = leftEncoder.sample(leftState());
     if (left) controller.left(left * kLeftDirection);
-    back = leftButton.sample(leftPressed(), nowMs);
-#endif
+    const bool back = leftButton.sample(leftPressed(), nowMs);
+    bool enter = false;
+#if !LP_SERIAL_DIAGNOSTICS
     const int8_t right = rightEncoder.sample(rightState());
     if (right) controller.right(right * kRightDirection);
-    const bool enter = rightButton.sample(rightPressed(), nowMs);
+    enter = rightButton.sample(rightPressed(), nowMs);
+#endif
     // handle at most one press so a simultaneous stop cannot reopen another page
     if (back) controller.back();
     else if (enter) controller.enter(micros());

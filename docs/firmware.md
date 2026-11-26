@@ -25,8 +25,8 @@ The target use includes 100 ms pulses. The 10 ms lower setting limit is an avail
 | Red PWM | D10 / OC1B; Timer1 8-bit phase-correct, no timer prescaling |
 | White PWM | D3 / OC2B; Timer2 fast PWM, no timer prescaling |
 | LCD | RS D8, enable D9, data D4–D7 |
-| Left encoder | Rotation D2/D0; press D1; internal pull-ups |
-| Right encoder | Rotation A0/A1; press A2; original external pull-up arrangement |
+| Physical left encoder | Rotation A0/A1; press A2; original external pull-up arrangement |
+| Physical right encoder | Rotation D2/D0; press D1; internal pull-ups |
 | USB serial | D0/D1, diagnostic build only, 38,400 baud |
 
 The physical Uno has its normal 16 MHz oscillator. At the start of application setup, its CPU clock is divided by two. PlatformIO builds the entire Arduino application with `F_CPU=8000000`, so core timekeeping, LCD delays, and serial calculations agree with the application clock. No fuse or bootloader change is made. The stock bootloader still receives uploads at 115,200 baud before the application changes its clock. PlatformIO documents the [Uno target and clock override](https://docs.platformio.org/page/boards/atmelavr/uno.html); the [Arduino AVR timebase implementation](https://github.com/arduino/ArduinoCore-avr/blob/master/cores/arduino/wiring.c) uses the configured build clock.
@@ -45,7 +45,7 @@ Saves happen only on explicit confirmation, while no program is running. Knob ch
 
 - macOS arm64; PlatformIO Core 6.2.0; Atmel AVR 5.1.0; AVR GCC 7.3.0; Arduino AVR package 5.2.0; LiquidCrystal 1.0.7.
 - `pio run -e uno -e uno_serial` succeeded for both environments.
-- Uploaded normal build: 14,804 bytes flash, 412 bytes static RAM. Diagnostic build: 18,498 bytes flash, 853 bytes static RAM (compiled only). Stack use is additional.
+- Uploaded normal build: 14,804 bytes flash, 412 bytes static RAM. Diagnostic build after correcting the physical encoder assignment: 18,444 bytes flash, 853 bytes static RAM (compiled only). Stack use is additional.
 - 17 native test groups passed with AddressSanitizer and UndefinedBehaviorSanitizer: phase transitions, absolute background/pulse levels, completion, stop, multi-block gaps, minimum/maximum durations, maximum repeats, timer wrap, delayed scheduling, validation, EEPROM round trips/corruption/interrupted writes, menu operation, encoder/button handling, and the recovered output ranges.
 - The actual diagnostic parser was also host-tested for invalid/oversized input, save/load, live commands, run locking, event reporting, and UART backpressure.
 - Five Python tool tests passed: explicit upload-port selection, matching backup manifests, mismatched readback rejection, failed-read rejection, and detection of EEPROM reads that alias flash. These tests use mocked I/O and do not access a board.

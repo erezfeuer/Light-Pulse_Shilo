@@ -15,7 +15,7 @@ The backup script uses read-only avrdude commands (`-n`, flash/EEPROM reads), ch
 
 The new build assumes D10 is red, D3 is white, and each driver's command is active-high. Confirm the channels, low/high behavior, frequency, and useful range against the original instrument. Check the shield's D10 backlight and A0 keypad connections. The analog encoder pins retain the original external biasing; floating inputs require investigation rather than masking with arbitrary settings.
 
-The original left encoder uses D0 and D1, shared with the Uno's USB UART. During upload its contacts may load the serial lines. For diagnostics, disconnect its D0/D1 connections: the diagnostic firmware drives D1 as serial TX, which must not be shorted by the encoder's push switch. Its D2 lead can remain; the left encoder is ignored in that build. The right knob still works and serial `l`, `r`, `ok`, and `back` commands can exercise the menu. To check both physical knobs together, restore the normal build and original wiring.
+The physical right encoder uses D0 and D1, shared with the Uno's USB UART. During upload its contacts may load the serial lines. For diagnostics, disconnect its D0/D1 connections: the diagnostic firmware drives D1 as serial TX, which must not be shorted by the encoder's push switch. Its D2 lead can remain; the right encoder is ignored in that build. The physical left knob still works for selection/back, and serial `l`, `r`, `ok`, and `back` commands can exercise the menu. To check both physical knobs together, restore the normal build and original wiring. These physical positions were confirmed by the operator after the first upload.
 
 ## Upload the chosen build
 

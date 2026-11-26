@@ -2,7 +2,7 @@
 
 Arduino Uno firmware for Shilo's red/white photosynthesis lamp. Keep steady manual illumination, or run repeatable pulse programs using the existing two push encoders and 16×2 display.
 
-**Status:** the normal two-knob firmware was flashed to the actual Uno on 26 November 2026. Both the uploader's verification and a separate full-flash readback passed; the original bootloader is unchanged. LCD/encoder observations and lamp/timing checks are still pending. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md). See the [device record](docs/device-2026-11-26.md).
+**Status:** the normal two-knob firmware was flashed to the actual Uno on 26 November 2026. The operator confirmed a readable display and responding controls, and the physical left/right assignment was corrected and reflashed with verification. The first upload also passed a separate full-flash readback; its bootloader was unchanged. Lamp/timing checks are still pending. The original handoff remains unchanged in [`uno-light-controller/`](uno-light-controller/README.md). See the [device record](docs/device-2026-11-26.md).
 
 ## What is implemented
 
@@ -66,6 +66,6 @@ Firmware entry point: [`firmware/light_pulse/light_pulse.ino`](firmware/light_pu
 
 ## When the device arrives
 
-Follow the [bench bring-up instructions](docs/bench.md): identify the actual Uno, preserve the original firmware or use a spare, verify the wiring assumptions, then upload to an explicitly specified port. The existing first encoder uses D0/D1, so the normal build disables serial. **The serial build requires disconnecting that encoder's D0/D1 connections.** A serial console cannot diagnose the full original two-knob interface simultaneously on that wiring.
+Follow the [bench bring-up instructions](docs/bench.md): identify the actual Uno, preserve the original firmware or use a spare, verify the wiring assumptions, then upload to an explicitly specified port. The physical right encoder uses D0/D1, so the normal build disables serial. **The serial build requires disconnecting that encoder's D0/D1 connections.** A serial console cannot diagnose the full original two-knob interface simultaneously on that wiring.
 
 The original Uno application has a verified binary backup. Its bootloader returns flash data for EEPROM reads, so the EEPROM readback is explicitly marked invalid. The flash upload did not write EEPROM. The unrelated ESP32 seen during initial development was not opened or changed.
